@@ -16,6 +16,7 @@
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" integrity="sha384-nB0miv6/jRmo5UMMR1wu3Gz6NLsoTkbqJghGIsx//Rlm+ZU03BU6SQNC66uf4l5+" crossorigin="anonymous" />
 <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js" integrity="sha384-7zkQWkzuo3B5mTepMUcHkMB5jZaolc2xDwL6VFqjFALcbeS9Ggm/Yr2r3Dy4lfFB" crossorigin="anonymous"></script>
 <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js" integrity="sha384-43gviWU0YVjaDtb/GhzOouOXtZMP/7XUzwPTstBeZFe/+rCMvRwr4yROQP43s0Xk" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 
 <!-- GSAP para animaciones de alto impacto -->
 <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js"></script>
@@ -45,6 +46,11 @@
   --m2:#A3E635;            /* Regresión lineal — lima */
   --m3:#F472B6;            /* Logística — magenta */
   --m4:#FBBF24;            /* Series de tiempo — ámbar */
+  --m5:#A78BFA;            /* Integración ejecutiva — violeta */
+
+  --xp:#FCD34D;            /* color XP gamificación — oro */
+  --xp-soft:rgba(252,211,77,.14);
+  --lvl:#34D399;           /* color de nivel — verde menta */
 
   --ok:#10B981;
   --ok-soft:rgba(16,185,129,.14);
@@ -113,6 +119,7 @@ a{color:inherit;text-decoration:none}
 .tab[data-mod="m2"][aria-current="true"] .dot,.tab[data-mod="m2"]:hover .dot{background:var(--m2);box-shadow:0 0 8px var(--m2)}
 .tab[data-mod="m3"][aria-current="true"] .dot,.tab[data-mod="m3"]:hover .dot{background:var(--m3);box-shadow:0 0 8px var(--m3)}
 .tab[data-mod="m4"][aria-current="true"] .dot,.tab[data-mod="m4"]:hover .dot{background:var(--m4);box-shadow:0 0 8px var(--m4)}
+.tab[data-mod="m5"][aria-current="true"] .dot,.tab[data-mod="m5"]:hover .dot{background:var(--m5);box-shadow:0 0 8px var(--m5)}
 
 .status{display:flex;align-items:center;gap:6px;font-family:var(--mono);font-size:11px;color:var(--tx-2);flex-shrink:0}
 .status-block{display:flex;align-items:center;gap:8px;padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg-1)}
@@ -176,6 +183,7 @@ p strong{color:var(--tx);font-weight:600}
 .mod-card[data-mod="m2"]{--accent:var(--m2)}
 .mod-card[data-mod="m3"]{--accent:var(--m3)}
 .mod-card[data-mod="m4"]{--accent:var(--m4)}
+.mod-card[data-mod="m5"]{--accent:var(--m5)}
 
 .mod-card .mod-num{font-family:var(--mono);font-size:11px;color:var(--tx-3);letter-spacing:.18em;display:flex;justify-content:space-between;align-items:center}
 .mod-card .mod-num .badge{display:inline-flex;align-items:center;gap:6px;padding:3px 8px;border:1px solid var(--accent);color:var(--accent);border-radius:999px;font-size:10px}
@@ -379,6 +387,83 @@ p strong{color:var(--tx);font-weight:600}
 @keyframes slideIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
 
 /* Animación grande de acierto */
+/* ============================================================
+   GAMIFICACIÓN — XP HUD, level-up overlay, badges, racha
+============================================================ */
+.game-hud{position:fixed;top:14px;right:18px;z-index:60;display:flex;align-items:center;gap:10px;padding:8px 12px;background:rgba(0,0,0,.85);backdrop-filter:blur(10px);border:1px solid rgba(255,255,255,.08);border-radius:999px;font-family:var(--mono);font-size:11px;letter-spacing:.04em;transition:transform .3s,opacity .3s}
+.game-hud.is-hidden{transform:translateY(-80px);opacity:0;pointer-events:none}
+.game-hud .ghi{display:flex;align-items:center;gap:6px;padding:0 8px;border-right:1px solid rgba(255,255,255,.09)}
+.game-hud .ghi:last-child{border-right:none}
+.game-hud .ghi .lab{color:var(--tx-3);text-transform:uppercase;font-size:9.5px}
+.game-hud .ghi .val{color:var(--tx-1);font-weight:600;font-size:13px}
+.game-hud .ghi .val.xp{color:var(--xp)}
+.game-hud .ghi .val.lvl{color:var(--lvl)}
+.game-hud .ghi .val.streak{color:var(--m1)}
+.game-hud .lvl-track{position:relative;width:80px;height:4px;background:rgba(255,255,255,.06);border-radius:2px;overflow:hidden}
+.game-hud .lvl-fill{position:absolute;inset:0;width:0;background:linear-gradient(90deg,var(--lvl),var(--xp));border-radius:2px;transition:width .6s cubic-bezier(.16,1,.3,1)}
+
+.xp-burst{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:75;pointer-events:none;font-family:var(--serif);font-style:italic;font-size:clamp(60px,10vw,140px);color:var(--xp);text-shadow:0 0 60px var(--xp);opacity:0}
+.xp-burst.is-on{animation:xpBurst 1.4s cubic-bezier(.16,1,.3,1) both}
+@keyframes xpBurst{0%{transform:translate(-50%,-30%) scale(.4);opacity:0}25%{transform:translate(-50%,-50%) scale(1.1);opacity:1}80%{transform:translate(-50%,-60%) scale(1);opacity:1}100%{transform:translate(-50%,-110%) scale(.85);opacity:0}}
+
+.level-up-ovl{position:fixed;inset:0;z-index:90;pointer-events:none;display:none;place-items:center;background:radial-gradient(ellipse at center,rgba(167,139,250,.22),transparent 70%)}
+.level-up-ovl.is-on{display:grid;animation:lvlFade .25s ease both}
+.level-up-ovl .lvl-card{background:linear-gradient(180deg,rgba(167,139,250,.18),rgba(0,0,0,.95));border:1.5px solid var(--m5);padding:34px 56px;border-radius:18px;text-align:center;animation:lvlPop .8s cubic-bezier(.16,1.4,.3,1) both;max-width:520px}
+.level-up-ovl .lvl-card .badge-tag{display:inline-block;padding:4px 12px;background:var(--m5);color:#000;font-family:var(--mono);font-size:10.5px;letter-spacing:.18em;border-radius:999px;text-transform:uppercase;margin-bottom:12px;font-weight:600}
+.level-up-ovl .lvl-card h2{font-family:var(--serif);font-size:42px;font-weight:600;margin:8px 0;line-height:1.05}
+.level-up-ovl .lvl-card h2 em{font-style:italic;color:var(--xp);font-weight:500}
+.level-up-ovl .lvl-card .lvl-num{font-family:var(--mono);font-size:13px;color:var(--lvl);letter-spacing:.06em;margin-top:8px}
+@keyframes lvlPop{0%{transform:scale(.6);opacity:0}50%{transform:scale(1.08)}100%{transform:scale(1);opacity:1}}
+@keyframes lvlFade{from{opacity:0}to{opacity:1}}
+
+.badge-toast{position:fixed;bottom:24px;right:24px;z-index:75;padding:14px 20px;background:rgba(0,0,0,.95);border:1px solid var(--xp);border-radius:12px;display:flex;align-items:center;gap:14px;max-width:340px;transform:translateX(400px);transition:transform .5s cubic-bezier(.16,1,.3,1);box-shadow:0 12px 40px rgba(252,211,77,.18)}
+.badge-toast.is-on{transform:translateX(0)}
+.badge-toast .b-icon{font-size:28px;line-height:1}
+.badge-toast .b-text{flex:1}
+.badge-toast .b-text small{display:block;font-family:var(--mono);font-size:9.5px;letter-spacing:.14em;color:var(--xp);text-transform:uppercase}
+.badge-toast .b-text b{display:block;font-family:var(--serif);font-style:italic;font-size:18px;margin-top:2px}
+.badge-toast .b-text p{margin:2px 0 0;font-size:12px;color:var(--tx-2);line-height:1.4}
+
+/* Dashboard ampliado de métricas */
+.metrics-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px;margin:20px 0}
+.metric-tile{background:linear-gradient(180deg,rgba(255,255,255,.025),rgba(0,0,0,.0));border:1px solid rgba(255,255,255,.07);padding:18px 20px;border-radius:14px;position:relative;overflow:hidden}
+.metric-tile::before{content:"";position:absolute;top:0;left:0;width:100%;height:2px;background:var(--accent,var(--m1));opacity:.6}
+.metric-tile .m-lab{font-family:var(--mono);font-size:10.5px;letter-spacing:.16em;color:var(--tx-3);text-transform:uppercase;margin-bottom:8px}
+.metric-tile .m-val{font-family:var(--serif);font-style:italic;font-size:38px;line-height:1;font-weight:500}
+.metric-tile .m-val em{color:var(--accent,var(--m1));font-style:italic}
+.metric-tile .m-sub{margin-top:6px;font-size:12px;color:var(--tx-2)}
+.metric-tile.xp{--accent:var(--xp)}
+.metric-tile.lvl{--accent:var(--lvl)}
+.metric-tile.streak{--accent:var(--m1)}
+.metric-tile.time{--accent:var(--m4)}
+.metric-tile.country{--accent:var(--m3)}
+.metric-tile.session{--accent:var(--m2)}
+.metric-tile.global{--accent:var(--m5)}
+
+.heat-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin:16px 0}
+.heat-cell{padding:10px 12px;border-radius:8px;border:1px solid rgba(255,255,255,.06);font-family:var(--mono);font-size:11px;letter-spacing:.04em;background:rgba(255,255,255,.018)}
+.heat-cell .ht-topic{color:var(--tx-2);font-size:10px;text-transform:uppercase;letter-spacing:.1em;margin-bottom:4px;line-height:1.2}
+.heat-cell .ht-val{color:var(--tx-1);font-weight:600;font-size:14px}
+.heat-cell .ht-bar{margin-top:4px;height:4px;background:rgba(255,255,255,.05);border-radius:2px;overflow:hidden}
+.heat-cell .ht-fill{height:100%;background:var(--ok);border-radius:2px}
+.heat-cell.warn .ht-fill{background:var(--warn)}
+.heat-cell.bad .ht-fill{background:var(--err)}
+
+.badge-collection{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0}
+.badge-pill{display:inline-flex;align-items:center;gap:8px;padding:8px 12px;background:rgba(255,255,255,.025);border:1px solid rgba(255,255,255,.08);border-radius:999px;font-family:var(--mono);font-size:11px;letter-spacing:.04em}
+.badge-pill.is-locked{opacity:.4;filter:grayscale(1)}
+.badge-pill .b-i{font-size:16px;line-height:1}
+.badge-pill .b-t{color:var(--tx-2)}
+.badge-pill.is-earned .b-t{color:var(--tx-1);font-weight:600}
+
+@media (max-width: 768px){
+  .game-hud{top:auto;bottom:14px;right:50%;transform:translateX(50%);font-size:10px;padding:6px 10px}
+  .game-hud .ghi{padding:0 6px}
+  .game-hud.is-hidden{transform:translate(50%,80px)}
+  .game-hud .lvl-track{width:50px}
+}
+
+
 .success-ovl{position:fixed;inset:0;z-index:80;pointer-events:none;display:none;place-items:center;background:radial-gradient(circle at center,rgba(16,185,129,.18),transparent 60%)}
 .success-ovl.is-on{display:grid}
 .success-ovl .core{font-family:var(--serif);font-style:italic;font-size:clamp(80px,14vw,200px);color:var(--ok);text-shadow:0 0 60px var(--ok);animation:popIn .9s cubic-bezier(.16,1.4,.3,1) both}
@@ -509,6 +594,7 @@ footer b{color:var(--tx-2);font-weight:500}
       <button class="tab" data-nav="m2" data-mod="m2"><span class="dot"></span>M2 · Reg. lineal</button>
       <button class="tab" data-nav="m3" data-mod="m3"><span class="dot"></span>M3 · Reg. logística</button>
       <button class="tab" data-nav="m4" data-mod="m4"><span class="dot"></span>M4 · Series de tiempo</button>
+      <button class="tab" data-nav="m5" data-mod="m5"><span class="dot"></span>M5 · Integración</button>
       <button class="tab" data-nav="dashboard"><span class="dot"></span>Dashboard</button>
     </nav>
 
@@ -1953,6 +2039,312 @@ footer b{color:var(--tx-2);font-weight:500}
 </section>
 
 <!-- ============================================================
+     VIEW: MÓDULO 5 (full) — Integración: de evidencia a decisión ejecutiva
+============================================================ -->
+<section class="view" data-view="m5" id="view-m5">
+
+  <div class="mod-header">
+    <div class="h-left">
+      <div class="crumb">Módulo <span class="acc" style="color:var(--m5)">05</span> · Integración ejecutiva · Síntesis del curso</div>
+      <h1>De la <em>evidencia</em> estadística a la decisión <em>ejecutiva</em>.</h1>
+      <p style="max-width:62ch;margin:0;color:var(--tx-2);font-size:15.5px">El módulo de cierre integra todo el curso bajo una pregunta unificadora: <em>¿la evidencia es suficientemente confiable, económicamente relevante, operacionalmente implementable y estratégicamente alineada como para actuar?</em></p>
+    </div>
+    <div class="mod-progress" style="--accent:var(--m5)">
+      <div class="num"><span>Progreso del módulo</span><b id="m5-percent">0 %</b></div>
+      <div class="ptrack"><div class="pfill" id="m5-fill" style="background:var(--m5)"></div></div>
+      <div class="num"><span id="m5-meta">0 / 10 ejercicios completados</span><span id="m5-grade">— / 100</span></div>
+    </div>
+  </div>
+
+  <div class="lesson" style="--accent:var(--m5)">
+
+    <aside class="lesson-toc" aria-label="Índice del módulo">
+      <div class="toc-title">Contenido</div>
+      <a href="#m5-s1">01 · Pensamiento analítico</a>
+      <a href="#m5-s2">02 · Framework de 8 pasos</a>
+      <a href="#m5-s3">03 · Desviación vs. error estándar</a>
+      <a href="#m5-s4">04 · Tipo I/II por industria</a>
+      <a href="#m5-s5">05 · Train/test split</a>
+      <a href="#m5-s6">06 · ML vs. clásico</a>
+      <a href="#m5-s7">07 · Tablero de 7 dimensiones</a>
+      <a href="#m5-s8">08 · Regla de las 5 frases</a>
+      <a href="#m5-quiz">09 · Evaluación crítica</a>
+      <a href="#m5-summary">10 · Cierre del curso</a>
+    </aside>
+
+    <div class="lesson-body">
+
+      <!-- 01 — Pensamiento analítico -->
+      <article class="lesson-section" id="m5-s1">
+        <div class="sec-eyebrow" style="color:var(--m5)">Sección 01</div>
+        <h2>Pensamiento <em>analítico</em> para negocios.</h2>
+        <p>La analítica de datos transforma datos en evidencia para decidir bajo incertidumbre. Pero los datos no toman decisiones — <strong>estructuran la incertidumbre</strong>. El error más frecuente en organizaciones es confundir un output técnico con una recomendación.</p>
+
+        <div class="dual">
+          <div class="lang">
+            <div class="lab">Pregunta técnica <span style="color:var(--m5)">/ del modelo</span></div>
+            <p>¿El coeficiente es significativo? ¿El AUC supera 0,80? ¿El RMSE bajó? Son preguntas necesarias pero <em>internas al modelo</em>.</p>
+          </div>
+          <div class="lang">
+            <div class="lab">Pregunta gerencial <span style="color:var(--m5)">/ del negocio</span></div>
+            <p>¿Qué decisión mejora si uso este modelo? ¿Cuál es el costo de equivocarme? ¿Qué evidencia adicional necesito antes de escalar?</p>
+          </div>
+        </div>
+
+        <div class="case" style="--accent:var(--m5)">
+          <h3>La pregunta central del curso</h3>
+          <p style="font-style:italic;font-size:16px;color:var(--tx-1);line-height:1.5">«La pregunta gerencial completa es: ¿la evidencia es suficientemente confiable, económicamente relevante, operacionalmente implementable y estratégicamente alineada como para actuar?»</p>
+          <p style="font-size:13px;color:var(--tx-3);margin-top:8px">— Carlos González Vallejo, Guía de Estudio Analítica de Datos, INCAE MBAO 2027-2</p>
+        </div>
+      </article>
+
+      <!-- 02 — Framework de 8 pasos -->
+      <article class="lesson-section" id="m5-s2">
+        <div class="sec-eyebrow" style="color:var(--m5)">Sección 02</div>
+        <h2>Framework de decisión analítica: <em>ocho</em> pasos.</h2>
+        <p>El framework estructura el flujo desde el problema de negocio hasta la decisión defendible. Cada paso responde a una pregunta concreta y produce un artefacto verificable.</p>
+
+        <div class="case" style="--accent:var(--m5)">
+          <table class="tdata">
+            <thead><tr><th>Paso</th><th>Pregunta</th><th>Output</th></tr></thead>
+            <tbody>
+              <tr><td><strong>1. Definir la decisión</strong></td><td>¿Aprobar/rechazar? ¿Invertir/no invertir? ¿Subir/bajar precio?</td><td class="acc">Decisión binaria/n-aria explícita</td></tr>
+              <tr><td><strong>2. Traducir a métrica</strong></td><td>¿Qué métrica de negocio captura el éxito?</td><td class="acc">Ventas, margen, AUC, RMSE, MAPE</td></tr>
+              <tr><td><strong>3. Definir hipótesis</strong></td><td>¿Qué se espera observar si la iniciativa funciona?</td><td class="acc">H₀ y H₁ con magnitudes esperadas</td></tr>
+              <tr><td><strong>4. Diseñar evidencia</strong></td><td>¿Qué muestra, control, periodo, variables, supuestos?</td><td class="acc">Plan experimental documentado</td></tr>
+              <tr><td><strong>5. Estimar efecto</strong></td><td>¿Cuál es el efecto observado?</td><td class="acc">β, P̂, forecast con SE</td></tr>
+              <tr><td><strong>6. Cuantificar incertidumbre</strong></td><td>¿Cuál es el rango plausible?</td><td class="acc">p-value, IC, validación fuera de muestra</td></tr>
+              <tr><td><strong>7. Evaluar negocio</strong></td><td>¿Crea valor económico defendible?</td><td class="acc">ROI, NPV, payback, margen incremental</td></tr>
+              <tr><td><strong>8. Decidir</strong></td><td>¿Implementar, pilotear, segmentar o rediseñar?</td><td class="acc">Recomendación con condiciones</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <p style="margin-top:14px"><em>El framework no es secuencial-rígido</em>: en la práctica se itera. Si en el paso 7 el negocio no cuadra, se vuelve al diseño de evidencia o se reformula la decisión. Pero todos los pasos deben quedar documentados antes de presentar al comité.</p>
+      </article>
+
+      <!-- 03 — Desviación vs error estándar -->
+      <article class="lesson-section" id="m5-s3">
+        <div class="sec-eyebrow" style="color:var(--m5)">Sección 03</div>
+        <h2>Desviación estándar vs. <em>error estándar</em>: la confusión más cara.</h2>
+        <p>Dos conceptos que se confunden constantemente en reportes ejecutivos — y cuya distinción determina si la decisión es correcta o sobre-reactiva.</p>
+
+        <div class="formula" style="--accent:var(--m5)">
+          <div class="ftag">Desviación estándar (s)</div>
+          <div class="fbody" data-tex="s = \\sqrt{\\dfrac{\\sum (x_i - \\bar{x})^2}{n - 1}}"></div>
+          <div class="fnote">Mide qué tan distintos son los <strong>individuos</strong> entre sí. Es propiedad de los datos, no de la estimación.</div>
+        </div>
+
+        <div class="formula" style="--accent:var(--m5)">
+          <div class="ftag">Error estándar (SE)</div>
+          <div class="fbody" data-tex="SE(\\bar{x}) = \\dfrac{s}{\\sqrt{n}}"></div>
+          <div class="fnote">Mide qué tan precisa es la <strong>media estimada</strong>. Es propiedad de la estimación, no de los datos individuales.</div>
+        </div>
+
+        <div class="case" style="--accent:var(--m5)">
+          <h3>Ejemplo · ticket promedio retail</h3>
+          <p>Muestra: n = 64, x̄ = $3.420, s = $840.</p>
+          <div class="case-stats">
+            <div class="stat"><div class="lab">s — variabilidad entre clientes</div><div class="val">$840</div><div class="sub">heterogeneidad real de los individuos</div></div>
+            <div class="stat"><div class="lab">SE — precisión de la media</div><div class="val">$105</div><div class="sub">840 / √64 = 840 / 8</div></div>
+            <div class="stat"><div class="lab">IC₉₅</div><div class="val">±$206</div><div class="sub">[$3.214 ; $3.626]</div></div>
+          </div>
+          <p style="margin-top:10px;font-size:14px"><em>Lectura correcta:</em> los clientes son muy distintos entre sí ($840 de dispersión), pero la media estimada es razonablemente precisa (SE = $105). Para reducir SE a la mitad, hay que cuadruplicar n: la <strong>precisión cuesta cuadráticamente</strong>.</p>
+        </div>
+      </article>
+
+      <!-- 04 — Tipo I/II por industria -->
+      <article class="lesson-section" id="m5-s4">
+        <div class="sec-eyebrow" style="color:var(--m5)">Sección 04</div>
+        <h2>Errores Tipo I y Tipo II: <em>costos asimétricos</em> por industria.</h2>
+        <p>El umbral α = 0,05 es <em>convención</em>, no ley natural. Cada decisión exige reconsiderar qué error pesa más en el contexto específico.</p>
+
+        <div class="case" style="--accent:var(--m5)">
+          <h3>Costos relativos por dominio</h3>
+          <table class="tdata">
+            <thead><tr><th>Industria</th><th>Tipo I costoso</th><th>Tipo II costoso</th><th>Implicación</th></tr></thead>
+            <tbody>
+              <tr><td><strong>Crédito de consumo</strong></td><td class="acc">Aprobar a moroso (pérdida capital)</td><td>Rechazar a buen pagador (oportunidad)</td><td>Umbral conservador</td></tr>
+              <tr><td><strong>Diagnóstico médico (cáncer)</strong></td><td>Falsa alarma (estrés + exámenes)</td><td class="acc">No detectar tumor (vida)</td><td>Umbral agresivo</td></tr>
+              <tr><td><strong>Manufactura crítica</strong></td><td>Descartar pieza buena</td><td class="acc">Defecto al cliente (accidente)</td><td>Detección sensible</td></tr>
+              <tr><td><strong>Marketing promocional</strong></td><td>Escalar campaña que no funciona</td><td class="acc">Descartar campaña rentable</td><td>Pilotos rápidos</td></tr>
+              <tr><td><strong>Detección de fraude</strong></td><td>Alarmar transacción legítima</td><td class="acc">Dejar pasar fraude</td><td>Sensibilidad alta</td></tr>
+              <tr><td><strong>Filtro anti-spam</strong></td><td class="acc">Email importante en spam</td><td>Spam que llega</td><td>Especificidad alta</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="formula" style="--accent:var(--m5)">
+          <div class="ftag">Costo esperado de la decisión</div>
+          <div class="fbody" data-tex="\\mathbb{E}[\\text{costo}] \\;=\\; c_{FP} \\cdot P(FP) + c_{FN} \\cdot P(FN)"></div>
+          <div class="fnote">Donde c_FP y c_FN son los costos en dólares (o vidas, o reputación) de cada error. El umbral óptimo minimiza esta función — y rara vez es el α = 0,05 estándar.</div>
+        </div>
+      </article>
+
+      <!-- 05 — Train/test split -->
+      <article class="lesson-section" id="m5-s5">
+        <div class="sec-eyebrow" style="color:var(--m5)">Sección 05</div>
+        <h2>Evaluación predictiva: <em>train/test split</em> y sobreajuste.</h2>
+        <p>Evaluar un modelo en los mismos datos usados para entrenarlo produce una visión <em>artificialmente optimista</em>. La verdadera prueba de un modelo predictivo es su desempeño <strong>fuera de muestra</strong>.</p>
+
+        <div class="formula" style="--accent:var(--m5)">
+          <div class="ftag">El split básico</div>
+          <div class="fbody" data-tex="\\text{Datos} \\;=\\; \\text{Train} \\;\\cup\\; \\text{Test}"></div>
+          <div class="fnote">Convención típica: 70 % train, 30 % test. Para series de tiempo: cortar en el tiempo (no aleatoriamente). El objetivo es medir generalización, no memorización.</div>
+        </div>
+
+        <div class="case" style="--accent:var(--m5)">
+          <h3>Diagnóstico de sobreajuste · modelo de churn</h3>
+          <table class="tdata">
+            <thead><tr><th>Modelo</th><th>AUC train</th><th>AUC test</th><th>Diagnóstico</th></tr></thead>
+            <tbody>
+              <tr><td>Modelo A · regresión logística</td><td>0,79</td><td>0,76</td><td class="acc">Generaliza bien — diferencia ≈ 0,03</td></tr>
+              <tr><td>Modelo B · red neuronal compleja</td><td>0,93</td><td>0,64</td><td class="acc">Sobreajuste severo — diferencia 0,29</td></tr>
+            </tbody>
+          </table>
+          <p style="margin-top:8px;font-size:13.5px"><strong>Decisión correcta:</strong> implementar Modelo A. El B memorizó el ruido del pasado y va a predecir mal en clientes nuevos — desperdiciando presupuesto de retención y dejando ir a clientes valiosos no detectados.</p>
+        </div>
+
+        <h3 style="margin-top:14px">Soluciones para sobreajuste</h3>
+        <ul class="bullets">
+          <li><strong>Regularización</strong> — L1/L2 en regresión, podar árboles, dropout en redes neuronales.</li>
+          <li><strong>Reducir complejidad</strong> — menos variables, modelo más simple.</li>
+          <li><strong>Validación cruzada</strong> — k-fold CV en lugar de una sola partición.</li>
+          <li><strong>Más datos de entrenamiento</strong> — reduce el peso del ruido específico.</li>
+          <li><strong>Feature engineering disciplinado</strong> — incluir solo variables con relación causal teórica.</li>
+        </ul>
+      </article>
+
+      <!-- 06 — ML vs clásico -->
+      <article class="lesson-section" id="m5-s6">
+        <div class="sec-eyebrow" style="color:var(--m5)">Sección 06</div>
+        <h2>Machine learning vs. modelos <em>clásicos</em>: cuándo justifica complejidad.</h2>
+        <p>Los modelos clásicos (regresión, ETS, ARIMA) capturan estructura explícita: tendencia, estacionalidad, autocorrelación. Los modelos ML pueden capturar patrones no lineales y variables externas, <em>pero exigen mayor cuidado en validación, mantenimiento y explicación</em>.</p>
+
+        <div class="case" style="--accent:var(--m5)">
+          <h3>Criterios para justificar la complejidad de ML</h3>
+          <ul style="margin:8px 0 8px 22px;line-height:1.7">
+            <li>¿Hay <strong>suficientes datos históricos</strong>? ML típicamente requiere 10× los parámetros.</li>
+            <li>¿Existen <strong>variables externas relevantes</strong> que el clásico no incorpora?</li>
+            <li>¿El patrón es <strong>estable</strong> en el tiempo? Quiebres rompen ML rápidamente.</li>
+            <li>¿La mejora en RMSE/MAE/MAPE <strong>fuera de muestra</strong> es sustancial?</li>
+            <li>¿La mejora justifica la <strong>complejidad operativa</strong> (infraestructura, MLOps)?</li>
+            <li>¿El equipo puede <strong>mantenerlo en producción</strong>?</li>
+            <li>¿La organización tolera la <strong>menor explicabilidad</strong>?</li>
+          </ul>
+        </div>
+
+        <div class="case" style="--accent:var(--m5)">
+          <h3>Ejemplo · cuándo NO justifica</h3>
+          <p>Modelo ML reduce MAPE de 14 % a 13,5 % (mejora de 0,5 pp). Costo: $30K/año en infraestructura + 1 ingeniero MLOps + complejidad de explicación al directorio.</p>
+          <p style="font-size:14px"><strong>Análisis:</strong> si 0,5 pp de mejora en MAPE no cambia las cantidades de inventario, ni el presupuesto reportado, ni la liquidez proyectada → la mejora es operacionalmente irrelevante. <em>El modelo simple gana.</em></p>
+        </div>
+
+        <p style="margin-top:14px;font-style:italic;color:var(--tx-2)">«El criterio de selección no debe ser 'usar machine learning porque suena avanzado', sino: ¿el modelo mejora decisiones, justifica complejidad, puede mantenerse en producción?»</p>
+      </article>
+
+      <!-- 07 — Tablero de 7 dimensiones -->
+      <article class="lesson-section" id="m5-s7">
+        <div class="sec-eyebrow" style="color:var(--m5)">Sección 07</div>
+        <h2>El <em>tablero de decisión</em> ejecutiva: siete dimensiones.</h2>
+        <p>Una decisión analítica de calidad integra siete dimensiones cuya respuesta colectiva informa la recomendación. <em>Una sola dimensión raramente alcanza para decidir bien.</em></p>
+
+        <div class="case" style="--accent:var(--m5)">
+          <table class="tdata">
+            <thead><tr><th>Dimensión</th><th>Pregunta</th><th>Evidencia requerida</th></tr></thead>
+            <tbody>
+              <tr><td><strong>1. Estadística</strong></td><td>¿El efecto parece real?</td><td class="acc">p-value, IC, error estándar, validación</td></tr>
+              <tr><td><strong>2. Magnitud</strong></td><td>¿El efecto es suficientemente grande?</td><td class="acc">Tamaño del efecto, lift, elasticidad, margen</td></tr>
+              <tr><td><strong>3. Finanzas</strong></td><td>¿Crea valor?</td><td class="acc">ROI, NPV, payback, utilidad esperada</td></tr>
+              <tr><td><strong>4. Operación</strong></td><td>¿Se puede implementar?</td><td class="acc">Capacidad, procesos, tecnología, personal</td></tr>
+              <tr><td><strong>5. Riesgo</strong></td><td>¿Qué pasa si nos equivocamos?</td><td class="acc">Costo de FP/FN, escenarios, sensibilidad</td></tr>
+              <tr><td><strong>6. Estrategia</strong></td><td>¿Está alineado con prioridades?</td><td class="acc">Cliente, crecimiento, rentabilidad, reputación</td></tr>
+              <tr><td><strong>7. Gobernanza</strong></td><td>¿Es defendible?</td><td class="acc">Transparencia, sesgos, cumplimiento, monitoreo</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <p style="margin-top:14px"><em>Cómo aplicarlo en una reunión:</em> para cada decisión, recorrer las 7 dimensiones marcando ✓ o ⚠. Si más de 2 dimensiones quedan en ⚠, la decisión <strong>no está lista</strong> — vuelve al diseño de evidencia o pilotea más.</p>
+      </article>
+
+      <!-- 08 — Regla de las 5 frases -->
+      <article class="lesson-section" id="m5-s8">
+        <div class="sec-eyebrow" style="color:var(--m5)">Sección 08</div>
+        <h2>La regla final: <em>cinco frases</em> para defender una decisión.</h2>
+        <p>Una recomendación analítica de alta calidad debe poder articularse en cinco frases — no más, no menos. Si no cabe en una página, todavía no está lista.</p>
+
+        <div class="case" style="--accent:var(--m5)">
+          <h3>Las cinco frases — patrón estructural</h3>
+          <ol style="margin:8px 0 8px 22px;line-height:1.85">
+            <li><strong>Qué problema de negocio se quiere resolver.</strong> — empezar por la decisión, no por el modelo.</li>
+            <li><strong>Qué evidencia se recogió y con qué diseño.</strong> — establece credibilidad metodológica.</li>
+            <li><strong>Qué resultado estadístico se obtuvo y qué incertidumbre queda.</strong> — honestidad sobre la calidad.</li>
+            <li><strong>Qué impacto económico se espera.</strong> — traduce estadística a moneda.</li>
+            <li><strong>Qué decisión se recomienda, con riesgos y condiciones.</strong> — cierra con propuesta accionable.</li>
+          </ol>
+        </div>
+
+        <div class="case" style="--accent:var(--m5)">
+          <h3>Ejemplo aplicado · scoring de crédito</h3>
+          <ol style="margin:8px 0 8px 22px;line-height:1.7;font-size:14px">
+            <li><em>«Necesitamos decidir si automatizar la aprobación de créditos personales hasta $20K.»</em></li>
+            <li><em>«Analizamos 28.500 solicitudes de los últimos 18 meses con split 70/30, validando con curva ROC y matriz de confusión a costos asimétricos.»</em></li>
+            <li><em>«El modelo logra AUC = 0,78 en test (vs. 0,80 en train). El 15 % de los casos quedan en zona gris donde no discrimina bien — requieren revisión humana.»</em></li>
+            <li><em>«Reduciría tiempo de aprobación de 48 horas a minutos, aumentando volumen aprobado en 22 %. Estimamos $4,2M de ingreso adicional anual con tasa de mora de 2,8 % vs. 2,5 % actual.»</em></li>
+            <li><em>«Recomendamos implementar el modelo para casos &lt; $10K, manteniendo aprobación humana para tramos superiores. Pilotear 3 meses con monitoreo semanal de tasa de mora; escalar si se mantiene &lt; 3 %.»</em></li>
+          </ol>
+        </div>
+
+        <p style="margin-top:12px;font-style:italic;color:var(--tx-2)">«La prueba estadística valida que el efecto es real; el análisis de negocio valida que ese efecto es rentable, sostenible y escalable.»</p>
+      </article>
+
+      <!-- ============================================================
+           09 — QUIZ M5
+      ============================================================ -->
+      <article class="lesson-section" id="m5-quiz">
+        <div class="sec-eyebrow" style="color:var(--m5)">Sección 09 — Evaluación crítica</div>
+
+        <div class="quiz-head" style="--accent:var(--m5)">
+          <h2>Diez preguntas <em>integradoras</em> nivel INCAE.</h2>
+          <div class="qmeta">
+            Resueltas: <b id="quiz-progress-m5">0 / 10</b><br>
+            Nota actual: <b id="quiz-grade-m5">— / 100</b>
+          </div>
+        </div>
+
+        <p style="margin-top:-6px">Diez preguntas que sintetizan los cuatro módulos previos a través del lente del framework de decisión ejecutiva. Cada respuesta correcta vale 10 puntos.</p>
+
+        <div class="quiz" id="quiz-m5"><!-- inyectado --></div>
+      </article>
+
+      <!-- 10 — Cierre del curso -->
+      <article class="lesson-section" id="m5-summary">
+        <div class="sec-eyebrow" style="color:var(--m5)">Sección 10 — Cierre</div>
+        <h2>Lo que <em>queda</em> del curso.</h2>
+        <ul class="bullets">
+          <li><strong>Los datos no toman decisiones — estructuran la incertidumbre.</strong> El analista responsable transforma evidencia en recomendación, no en respuesta automática.</li>
+          <li><strong>Significancia ≠ relevancia.</strong> Con n grande, casi todo se vuelve significativo. La magnitud y el contexto económico determinan la relevancia.</li>
+          <li><strong>Desviación estándar ≠ error estándar.</strong> Una mide variabilidad entre individuos; la otra, precisión de la estimación. Confundirlas lleva a sobre-reaccionar.</li>
+          <li><strong>El umbral α = 0,05 es convención, no ley.</strong> Cada decisión exige reconsiderar qué error pesa más — Tipo I vs. Tipo II — según el costo relativo en el dominio.</li>
+          <li><strong>RMSE en muestra ≠ buen pronóstico.</strong> La verdadera prueba es fuera de muestra. Sobreajuste destruye más valor que un modelo simple bien calibrado.</li>
+          <li><strong>Parsimonia gana.</strong> El modelo más simple que captura la estructura es preferible. La sofisticación se justifica solo si traduce en mejor decisión, no en mejor métrica.</li>
+          <li><strong>Cuestionar siempre los supuestos.</strong> ¿Seguirá el futuro pareciéndose al pasado? Si hay quiebres esperables, escenarios — no pronósticos puntuales.</li>
+          <li><strong>Las 7 dimensiones del tablero.</strong> Estadística + magnitud + finanzas + operación + riesgo + estrategia + gobernanza. Una sola no decide.</li>
+          <li><strong>Las 5 frases del análisis defendible.</strong> Problema → evidencia → resultado → impacto económico → recomendación. Si no cabe, todavía no está listo.</li>
+          <li><strong>El gerente analítico hace una pregunta distinta.</strong> No <em>«¿qué dice el modelo?»</em> sino <em>«¿qué decisión mejora si uso este modelo, cuál es el costo de equivocarme y qué evidencia adicional necesito antes de escalar?»</em></li>
+        </ul>
+
+        <div class="case" style="--accent:var(--m5);margin-top:24px">
+          <h3 style="font-size:22px">El egresado del curso</h3>
+          <p style="font-size:15.5px;line-height:1.6">Al cerrar este recorrido tendrás criterio para: <em>(1)</em> formular hipótesis de negocio como problemas estadísticos verificables; <em>(2)</em> interpretar intervalos, p-values y métricas de modelos; <em>(3)</em> construir y evaluar regresiones lineales y logísticas; <em>(4)</em> traducir probabilidades en decisiones vía umbrales, ROC, AUC y scoring; <em>(5)</em> evaluar pronósticos con criterios fuera de muestra; <em>(6)</em> tomar decisiones basadas en evidencia, no solamente en significancia estadística.</p>
+        </div>
+      </article>
+
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================
      VIEW: DASHBOARD
 ============================================================ -->
 <section class="view" data-view="dashboard">
@@ -1976,7 +2368,7 @@ footer b{color:var(--tx-2);font-weight:500}
     </div>
     <div class="metric">
       <div class="mlab">Módulos completos</div>
-      <div class="mnum"><em id="dash-mods">0</em> / 4</div>
+      <div class="mnum"><em id="dash-mods">0</em> / 5</div>
       <div class="msub" id="dash-mods-pct">0 % del curso</div>
     </div>
     <div class="metric">
@@ -1988,6 +2380,110 @@ footer b{color:var(--tx-2);font-weight:500}
       <div class="mlab">Tasa de finalización</div>
       <div class="mnum"><em id="dash-comp">0 %</em></div>
       <div class="msub">Avance acumulado</div>
+    </div>
+  </div>
+
+  <!-- ============================================================
+       BLOQUE GAMIFICACIÓN — XP, nivel, racha, aciertos
+  ============================================================ -->
+  <div style="margin-top:32px">
+    <div class="dash-head" style="margin-bottom:8px">
+      <div>
+        <div class="eyebrow"><span style="color:var(--xp)">●</span>&nbsp;&nbsp;Progreso gamificado</div>
+        <h2 style="font-size:28px;font-weight:600;margin:6px 0">Tu <em style="font-style:italic;color:var(--xp)">desempeño</em>.</h2>
+      </div>
+    </div>
+    <div class="metrics-grid" id="game-tiles"><!-- inyectado --></div>
+
+    <div class="dash-row" style="margin-top:20px">
+      <div class="panel">
+        <div class="ptag">Heatmap por temática</div>
+        <h3>Aciertos por área conceptual</h3>
+        <p style="font-size:13.5px;color:var(--tx-2)">Identifica las áreas donde tienes mayor dominio y aquellas que requieren más estudio. <em>Verde</em> ≥ 75 %, <em>ámbar</em> 50–74 %, <em>rojo</em> &lt; 50 %.</p>
+        <div class="heat-grid" id="heat-map"><!-- inyectado --></div>
+      </div>
+
+      <div class="panel">
+        <div class="ptag">Insignias desbloqueadas</div>
+        <h3>Tu colección · <span id="dash-badge-count" style="color:var(--xp)"></span></h3>
+        <p style="font-size:13.5px;color:var(--tx-2)">Las insignias premian hitos del recorrido: primer acierto, módulos perfectos, rachas y exploración del curso completo.</p>
+        <div class="badge-collection" id="badge-collection"><!-- inyectado --></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============================================================
+       ANALYTICS CHARTS — Visualizaciones con Chart.js
+  ============================================================ -->
+  <div style="margin-top:32px">
+    <div class="dash-head" style="margin-bottom:8px">
+      <div>
+        <div class="eyebrow"><span style="color:var(--m1)">●</span>&nbsp;&nbsp;Analytics de aprendizaje</div>
+        <h2 style="font-size:28px;font-weight:600;margin:6px 0">Visualización <em style="font-style:italic;color:var(--m1)">detallada</em>.</h2>
+      </div>
+    </div>
+
+    <!-- Métricas globales del curso (desde Google Sheets) -->
+    <div class="metrics-grid" id="global-tiles">
+      <div class="metric-tile global">
+        <div class="m-lab">Tu nota (0–10)</div>
+        <div class="m-val"><em id="an-my-score">—</em></div>
+        <div class="m-sub">basada en aciertos totales</div>
+      </div>
+      <div class="metric-tile" style="--accent:var(--m2)">
+        <div class="m-lab">Nota promedio global (0–10)</div>
+        <div class="m-val"><em id="an-global-score">—</em></div>
+        <div class="m-sub" id="an-global-live" style="font-size:10px">Sincronizando con Google Sheets…</div>
+      </div>
+      <div class="metric-tile" style="--accent:var(--m1)">
+        <div class="m-lab">Usuarios activos (7 días)</div>
+        <div class="m-val"><em id="an-active-users">—</em></div>
+        <div class="m-sub">Total: <span id="an-total-users">—</span></div>
+      </div>
+      <div class="metric-tile time">
+        <div class="m-lab">Tiempo promedio / pregunta</div>
+        <div class="m-val"><em id="an-avg-time">—</em></div>
+        <div class="m-sub">en segundos</div>
+      </div>
+    </div>
+
+    <div class="dash-row" style="margin-top:20px">
+      <div class="panel">
+        <div class="ptag">Desempeño por módulo</div>
+        <h3>Radar de precisión</h3>
+        <div style="position:relative;height:280px;margin:12px 0"><canvas id="chart-radar"></canvas></div>
+      </div>
+      <div class="panel">
+        <div class="ptag">Evolución temporal</div>
+        <h3>Precisión diaria</h3>
+        <div style="position:relative;height:280px;margin:12px 0"><canvas id="chart-line"></canvas></div>
+      </div>
+    </div>
+
+    <div class="dash-row" style="margin-top:14px">
+      <div class="panel">
+        <div class="ptag">Distribución de respuestas</div>
+        <h3>Correctas vs. incorrectas por módulo</h3>
+        <div style="position:relative;height:260px;margin:12px 0"><canvas id="chart-doughnut"></canvas></div>
+      </div>
+      <div class="panel">
+        <div class="ptag">Usuarios por país</div>
+        <h3>Distribución geográfica</h3>
+        <div style="position:relative;height:260px;margin:12px 0"><canvas id="chart-countries"></canvas></div>
+        <p style="font-size:10px;color:var(--tx-3);margin-top:6px" id="countries-last-updated">Sincronizando con Google Sheets…</p>
+      </div>
+    </div>
+
+    <!-- Sesiones recientes -->
+    <div class="panel" style="margin-top:14px">
+      <div class="ptag">Historial de sesiones</div>
+      <h3>Actividad reciente</h3>
+      <div style="overflow-x:auto;margin:12px 0">
+        <table class="tdata" style="width:100%">
+          <thead><tr><th>Fecha</th><th>Módulo</th><th>Preguntas</th><th>Correctas</th><th>Tiempo</th></tr></thead>
+          <tbody id="sessions-tbody"><tr><td colspan="5" style="text-align:center;color:var(--tx-3)">Sin sesiones registradas aún</td></tr></tbody>
+        </table>
+      </div>
     </div>
   </div>
 
@@ -2057,6 +2553,38 @@ footer b{color:var(--tx-2);font-weight:500}
 </div>
 
 <!-- ============================================================
+     GAMIFICACIÓN — HUD permanente, level-up overlay, toast
+============================================================ -->
+<div class="game-hud" id="game-hud" aria-label="Estado de gamificación">
+  <div class="ghi"><span class="lab">Nv</span><span class="val lvl" id="ghud-level">1</span></div>
+  <div class="ghi"><span class="lab">XP</span><span class="val xp" id="ghud-xp">0</span></div>
+  <div class="ghi"><div class="lvl-track"><div class="lvl-fill" id="ghud-fill"></div></div></div>
+  <div class="ghi"><span class="lab">Racha</span><span class="val streak" id="ghud-streak">0</span></div>
+</div>
+
+<!-- Burst de XP al acertar -->
+<div class="xp-burst" id="xp-burst" aria-hidden="true">+10 XP</div>
+
+<!-- Overlay de subida de nivel -->
+<div class="level-up-ovl" id="level-up-ovl" aria-hidden="true">
+  <div class="lvl-card">
+    <div class="badge-tag">Nivel alcanzado</div>
+    <h2><em id="lvlup-name">Analista Junior</em></h2>
+    <div class="lvl-num">Nivel <span id="lvlup-num">2</span></div>
+  </div>
+</div>
+
+<!-- Toast de insignia desbloqueada -->
+<div class="badge-toast" id="badge-toast" aria-hidden="true">
+  <div class="b-icon" id="bt-icon">🏆</div>
+  <div class="b-text">
+    <small>Insignia desbloqueada</small>
+    <b id="bt-name">Primer acierto</b>
+    <p id="bt-desc">Acertaste tu primera pregunta del curso.</p>
+  </div>
+</div>
+
+<!-- ============================================================
      SCRIPT — Core, tracking, persistencia, render
 ============================================================ -->
 <script>
@@ -2066,21 +2594,51 @@ footer b{color:var(--tx-2);font-weight:500}
    STORAGE — claves y helpers
 ============================================================ */
 const STORAGE_KEY = "incae_analitica_v1";
+const FALLBACK_WEBHOOK = "https://script.google.com/macros/s/AKfycbx76rQIAEB3d3OclsjqnPkSWPizdqNEdiZ_JAnvlnb69pPTZG12VZUoEDyTCskrk9Zd/exec";
 const DEFAULT_STATE = {
-  user:{ip:null,country:null,countryCode:null,city:null,tz:null,detectedAt:null,countriesSeen:[]},
-  time:{effectiveSec:0,sessions:0,lastTickAt:null},
-  modules:{m1:{started:false,completed:false,progressPct:0,answers:{},grade:null,completedSections:[]},m2:{started:false,completed:false,progressPct:0,answers:{},grade:null},m3:{started:false,completed:false,progressPct:0,answers:{},grade:null},m4:{started:false,completed:false,progressPct:0,answers:{},grade:null}},
+  user:{ip:null,country:null,countryCode:null,city:null,tz:null,detectedAt:null,countriesSeen:[],firstVisitAt:null,lastVisitAt:null},
+  time:{effectiveSec:0,sessions:0,lastTickAt:null,perModule:{m1:0,m2:0,m3:0,m4:0,m5:0}},
+  modules:{
+    m1:{started:false,completed:false,progressPct:0,answers:{},grade:null,completedSections:[]},
+    m2:{started:false,completed:false,progressPct:0,answers:{},grade:null},
+    m3:{started:false,completed:false,progressPct:0,answers:{},grade:null},
+    m4:{started:false,completed:false,progressPct:0,answers:{},grade:null},
+    m5:{started:false,completed:false,progressPct:0,answers:{},grade:null}
+  },
+  game:{
+    xp:0,
+    level:1,
+    levelName:"Aprendiz",
+    streak:0,
+    longestStreak:0,
+    perfectFirstTry:0,
+    badges:[],            // array de IDs: "first_correct","perfect_module","explorer","analyst","master","streak_10","integration"
+    badgesEarnedAt:{},    // map id → ISO date
+    multiplier:1.0,
+    lastAnswerAt:null
+  },
+  metrics:{
+    topicHits:{},         // map topic → {correct, total}
+    moduleVisits:{m1:0,m2:0,m3:0,m4:0,m5:0,home:0,dashboard:0},
+    answersTimeline:[]    // últimas 50 respuestas: {qid, correct, at, modId}
+  },
   cloud:{webhookUrl:"",lastSyncAt:null}
 };
 function loadState(){
   try{
     const raw=localStorage.getItem(STORAGE_KEY);
-    if(!raw) return structuredClone(DEFAULT_STATE);
+    if(!raw){
+      const s=structuredClone(DEFAULT_STATE);
+      s.user.firstVisitAt=new Date().toISOString();
+      return s;
+    }
     const parsed=JSON.parse(raw);
     return Object.assign(structuredClone(DEFAULT_STATE),parsed,{
       user:Object.assign({},DEFAULT_STATE.user,parsed.user||{}),
-      time:Object.assign({},DEFAULT_STATE.time,parsed.time||{}),
+      time:Object.assign({},DEFAULT_STATE.time,parsed.time||{},{perModule:Object.assign({},DEFAULT_STATE.time.perModule,(parsed.time||{}).perModule||{})}),
       modules:Object.assign({},DEFAULT_STATE.modules,parsed.modules||{}),
+      game:Object.assign({},DEFAULT_STATE.game,parsed.game||{},{badges:[...new Set([...(((parsed.game||{}).badges)||[])])],badgesEarnedAt:Object.assign({},((parsed.game||{}).badgesEarnedAt)||{})}),
+      metrics:Object.assign({},DEFAULT_STATE.metrics,parsed.metrics||{},{topicHits:Object.assign({},((parsed.metrics||{}).topicHits)||{}),moduleVisits:Object.assign({},DEFAULT_STATE.metrics.moduleVisits,((parsed.metrics||{}).moduleVisits)||{}),answersTimeline:Array.isArray((parsed.metrics||{}).answersTimeline)?(parsed.metrics).answersTimeline.slice(-50):[]}),
       cloud:Object.assign({},DEFAULT_STATE.cloud,parsed.cloud||{}),
     });
   }catch(e){return structuredClone(DEFAULT_STATE)}
@@ -2090,6 +2648,8 @@ function saveState(){
 }
 const STATE=loadState();
 STATE.time.sessions=(STATE.time.sessions||0)+1;
+STATE.user.lastVisitAt=new Date().toISOString();
+if(!STATE.user.firstVisitAt) STATE.user.firstVisitAt=STATE.user.lastVisitAt;
 saveState();
 
 /* ============================================================
@@ -2099,13 +2659,194 @@ const MODULES_DATA=[
   {id:"m1",num:"01",title:'Test de hipótesis e <em>intervalos</em> de confianza',short:"Hipótesis & IC",summary:"Distinguir señal de ruido. p-value, errores Tipo I/II, intervalos de confianza, A/B testing y caso Nils Baker.",sessions:"Sesiones 2 + 3",totalExercises:10,available:true},
   {id:"m2",num:"02",title:'Regresión <em>lineal</em> simple y múltiple',short:"Regresión lineal",summary:"OLS, R² ajustado, coeficientes parciales, multicolinealidad y diagnóstico de residuos. Casos Alex Sharpe y Compass Maritime.",sessions:"Sesiones 5 + 6",totalExercises:10,available:true},
   {id:"m3",num:"03",title:'Regresión <em>logística</em>, clasificación y scoring',short:"Regresión logística",summary:"Estimación por máxima verosimilitud, odds ratios, AUC, umbral óptimo. Casos Nomis y Dean's Dilemma.",sessions:"Sesiones 8 + 9",totalExercises:10,available:true},
-  {id:"m4",num:"04",title:'Series de tiempo: ETS y <em>ARIMA</em>',short:"Series de tiempo",summary:"Descomposición, Holt-Winters, ARIMA, evaluación con MAPE/RMSE y backtesting de pronósticos.",sessions:"Sesión 11",totalExercises:10,available:true}
+  {id:"m4",num:"04",title:'Series de tiempo: ETS y <em>ARIMA</em>',short:"Series de tiempo",summary:"Descomposición, Holt-Winters, ARIMA, evaluación con MAPE/RMSE y backtesting de pronósticos.",sessions:"Sesión 11",totalExercises:10,available:true},
+  {id:"m5",num:"05",title:'<em>Integración</em>: de la evidencia a la decisión ejecutiva',short:"Integración ejecutiva",summary:"Train/test split, sobreajuste, ML vs. clásico, tablero de decisión de 7 dimensiones, framework analítico de 8 pasos.",sessions:"Sesiones 7 + 9 + 12 + integración",totalExercises:10,available:true}
 ];
 
 /* ============================================================
    QUIZZES — registro por módulo (M1, M2, M3, M4)
 ============================================================ */
 const QUIZZES = {}; // se llena después con QUIZZES.m1, QUIZZES.m2, ...
+
+/* ============================================================
+   GAMIFICACIÓN — niveles, XP, badges, racha
+============================================================ */
+const LEVELS = [
+  { lvl:1, xpReq:0,    name:"Aprendiz",        emoji:"🌱" },
+  { lvl:2, xpReq:50,   name:"Analista Junior", emoji:"📊" },
+  { lvl:3, xpReq:150,  name:"Analista",        emoji:"🧮" },
+  { lvl:4, xpReq:280,  name:"Analista Senior", emoji:"📈" },
+  { lvl:5, xpReq:420,  name:"Consultor",       emoji:"🎯" },
+  { lvl:6, xpReq:580,  name:"Maestro Analítico", emoji:"🏆" }
+];
+
+const BADGES = {
+  first_correct:    { icon:"⭐",  name:"Primer acierto",    desc:"Resolviste correctamente tu primera pregunta del curso." },
+  perfect_module:   { icon:"💎",  name:"Módulo perfecto",   desc:"Acertaste las 10 preguntas de un módulo." },
+  explorer:         { icon:"🧭",  name:"Explorador",        desc:"Visitaste los 5 módulos del curso." },
+  analyst:          { icon:"📊",  name:"Analista en formación", desc:"Acumulaste 100 XP en el curso." },
+  master:           { icon:"🏆",  name:"Maestro analítico", desc:"Alcanzaste el nivel máximo del curso." },
+  streak_5:         { icon:"🔥",  name:"En racha",          desc:"5 respuestas correctas seguidas." },
+  streak_10:        { icon:"⚡",  name:"Imparable",         desc:"10 respuestas correctas seguidas." },
+  integration:      { icon:"🎯",  name:"Visión integrada",  desc:"Completaste el módulo de integración ejecutiva." },
+  early_bird:       { icon:"🌅",  name:"Madrugador analítico", desc:"Empezaste a estudiar en tu primera sesión." },
+  perfectionist:    { icon:"✨",  name:"Perfeccionista",    desc:"Acertaste 5 preguntas a la primera consecutivamente." }
+};
+
+function xpForLevel(lvl){ const L=LEVELS.find(x=>x.lvl===lvl); return L?L.xpReq:0 }
+function nextLevel(lvl){ return LEVELS.find(x=>x.lvl===lvl+1)||null }
+function levelFromXp(xp){
+  let cur=LEVELS[0];
+  for(const L of LEVELS){ if(xp>=L.xpReq) cur=L; }
+  return cur;
+}
+
+function awardXP(amount, opts){
+  opts=opts||{};
+  const oldLevel = STATE.game.level;
+  STATE.game.xp = (STATE.game.xp||0) + amount;
+  const newLvl = levelFromXp(STATE.game.xp);
+  STATE.game.level = newLvl.lvl;
+  STATE.game.levelName = newLvl.name;
+  saveState();
+  // burst visual
+  if(opts.showBurst!==false) showXpBurst(amount);
+  // level-up
+  if(newLvl.lvl > oldLevel){
+    showLevelUp(newLvl);
+    if(newLvl.lvl===6) awardBadge("master");
+  }
+  if(STATE.game.xp >= 100 && !STATE.game.badges.includes("analyst")) awardBadge("analyst");
+  updateGameHud();
+}
+
+function awardBadge(badgeId){
+  if(STATE.game.badges.includes(badgeId)) return;
+  if(!BADGES[badgeId]) return;
+  STATE.game.badges.push(badgeId);
+  STATE.game.badgesEarnedAt[badgeId] = new Date().toISOString();
+  saveState();
+  showBadgeToast(badgeId);
+}
+
+function recordAnswer(qid, modId, correct, topic){
+  // racha
+  if(correct){
+    STATE.game.streak = (STATE.game.streak||0) + 1;
+    if(STATE.game.streak > (STATE.game.longestStreak||0)) STATE.game.longestStreak = STATE.game.streak;
+    STATE.game.perfectFirstTry = (STATE.game.perfectFirstTry||0) + 1;
+    if(STATE.game.streak===5) awardBadge("streak_5");
+    if(STATE.game.streak===10) awardBadge("streak_10");
+    if(STATE.game.perfectFirstTry===5 && !STATE.game.badges.includes("perfectionist")) awardBadge("perfectionist");
+  }else{
+    STATE.game.streak = 0;
+  }
+  STATE.game.lastAnswerAt = new Date().toISOString();
+
+  // métricas por temática
+  const topicKey = (topic||"").split("·")[0].trim() || "General";
+  if(!STATE.metrics.topicHits[topicKey]) STATE.metrics.topicHits[topicKey] = {correct:0,total:0};
+  STATE.metrics.topicHits[topicKey].total += 1;
+  if(correct) STATE.metrics.topicHits[topicKey].correct += 1;
+
+  // timeline
+  STATE.metrics.answersTimeline.push({qid, modId, correct, at:STATE.game.lastAnswerAt});
+  if(STATE.metrics.answersTimeline.length>50) STATE.metrics.answersTimeline = STATE.metrics.answersTimeline.slice(-50);
+
+  // primer acierto
+  if(correct && !STATE.game.badges.includes("first_correct")) awardBadge("first_correct");
+
+  // XP por respuesta
+  if(correct){
+    let xp = 10;
+    if(STATE.game.streak >= 3) xp += 5;     // bonus por racha
+    if(STATE.game.streak >= 7) xp += 5;     // bonus extra
+    awardXP(xp);
+  }
+
+  // badge módulo perfecto
+  const ans = STATE.modules[modId].answers;
+  const total = QUIZZES[modId].length;
+  const allCorrect = Object.keys(ans).length===total && Object.values(ans).every(a=>a.correct);
+  if(allCorrect){
+    if(!STATE.game.badges.includes("perfect_module")) awardBadge("perfect_module");
+    awardXP(50, {showBurst:false}); // bonus por módulo perfecto
+  }
+
+  // badge integración (M5 completo)
+  if(modId==="m5"){
+    const m5ans = STATE.modules.m5.answers;
+    if(Object.keys(m5ans).length === QUIZZES.m5.length && !STATE.game.badges.includes("integration")){
+      awardBadge("integration");
+      awardXP(30, {showBurst:false});
+    }
+  }
+
+  saveState();
+}
+
+function checkExplorer(){
+  const visits = STATE.metrics.moduleVisits;
+  const visitedAll = ["m1","m2","m3","m4","m5"].every(m=>visits[m]>0);
+  if(visitedAll && !STATE.game.badges.includes("explorer")) awardBadge("explorer");
+}
+
+function trackModuleVisit(modId){
+  if(!STATE.metrics.moduleVisits[modId]) STATE.metrics.moduleVisits[modId]=0;
+  STATE.metrics.moduleVisits[modId] += 1;
+  saveState();
+  checkExplorer();
+}
+
+function updateGameHud(){
+  const hud = document.getElementById("game-hud");
+  if(!hud) return;
+  document.getElementById("ghud-level").textContent = STATE.game.level||1;
+  document.getElementById("ghud-xp").textContent = STATE.game.xp||0;
+  document.getElementById("ghud-streak").textContent = (STATE.game.streak||0) + (STATE.game.streak>0?" 🔥":"");
+  // fill barra hacia el siguiente nivel
+  const cur = levelFromXp(STATE.game.xp||0);
+  const nxt = nextLevel(cur.lvl);
+  let pct = 100;
+  if(nxt){
+    const span = nxt.xpReq - cur.xpReq;
+    const into = (STATE.game.xp||0) - cur.xpReq;
+    pct = Math.max(0,Math.min(100, Math.round((into/span)*100)));
+  }
+  document.getElementById("ghud-fill").style.width = pct + "%";
+}
+
+function showXpBurst(amount){
+  const el = document.getElementById("xp-burst");
+  if(!el) return;
+  el.textContent = "+" + amount + " XP";
+  el.classList.remove("is-on");
+  // forzar reflow
+  void el.offsetWidth;
+  el.classList.add("is-on");
+  setTimeout(()=>el.classList.remove("is-on"), 1450);
+}
+
+function showLevelUp(L){
+  const ovl = document.getElementById("level-up-ovl");
+  if(!ovl) return;
+  document.getElementById("lvlup-name").textContent = L.emoji + " " + L.name;
+  document.getElementById("lvlup-num").textContent = L.lvl;
+  ovl.classList.add("is-on");
+  setTimeout(()=>ovl.classList.remove("is-on"), 2400);
+}
+
+function showBadgeToast(badgeId){
+  const b = BADGES[badgeId];
+  if(!b) return;
+  const t = document.getElementById("badge-toast");
+  if(!t) return;
+  document.getElementById("bt-icon").textContent = b.icon;
+  document.getElementById("bt-name").textContent = b.name;
+  document.getElementById("bt-desc").textContent = b.desc;
+  t.classList.add("is-on");
+  setTimeout(()=>t.classList.remove("is-on"), 4500);
+}
 
 /* ============================================================
    QUIZ M1 — 10 preguntas (5 Test + 5 IC) nivel INCAE
@@ -2577,6 +3318,127 @@ const QUIZ_M4=[
 QUIZZES.m4 = QUIZ_M4;
 
 /* ============================================================
+   QUIZ M5 — 10 preguntas integradoras nivel INCAE
+   (Train/test split, sobreajuste, ML vs clásico, tablero ejecutivo, framework de 8 pasos)
+============================================================ */
+const QUIZ_M5=[
+  // ---- TRAIN/TEST + SOBREAJUSTE ----
+  {id:"m5q1",topic:"Integración · validación fuera de muestra",
+    stem:"Tu equipo desarrolla un modelo de churn. Reportan: <em>«AUC = 0,89 en train, AUC = 0,64 en test.»</em> Tu director quiere desplegarlo de inmediato porque <q>el AUC supera 0,80</q>. ¿Qué le adviertes?",
+    options:[
+      "Que sí — un AUC promedio de 0,76 es aceptable.",
+      "<strong>Que el modelo está sobreajustado y no debe desplegarse así.</strong> La métrica relevante para una decisión es el desempeño <em>fuera de muestra</em>, no el promedio. La brecha de 0,89 a 0,64 indica que el modelo aprendió patrones específicos del set de entrenamiento que no generalizan. Desplegarlo dirigiría incentivos a clientes equivocados y destruiría valor. Recomendaciones: simplificar (regularización, menos variables), validación cruzada, revisar data leakage.",
+      "Que ignore el AUC en train porque solo importa el AUC en test.",
+      "Que cambie a un modelo lineal — sin más."
+    ],correct:1,
+    okMsg:"Exacto. La brecha grande entre train y test es la firma del sobreajuste. Un gerente no compra ajuste histórico; compra capacidad de predecir el futuro.",
+    badExpl:"<p><b>Esta es la prueba de fuego más subestimada en la práctica empresarial — y la causa más frecuente de modelos que <q>se ven bien</q> en presentación pero fracasan en producción.</b></p><p style='margin-left:12px'>· <em>AUC en train (0,89):</em> mide qué tan bien el modelo se ajusta a los datos que <strong>ya vio</strong> durante el entrenamiento.<br>· <em>AUC en test (0,64):</em> mide qué tan bien el modelo predice sobre datos <strong>que nunca vio</strong>.<br>· <em>La brecha:</em> 0,89 − 0,64 = 0,25. Una brecha de esta magnitud es una alarma roja.</p><p><strong>Por qué pasa el sobreajuste:</strong></p><p style='margin-left:12px'>· El modelo es lo suficientemente flexible para <em>memorizar</em> patrones idiosincráticos del set de entrenamiento (ruido, casos atípicos, combinaciones específicas).<br>· En el mundo real, ese ruido no se repite. El modelo aplica reglas aprendidas que no aplican.<br>· Síntomas adicionales: muchas variables, profundidad alta en árboles, polinomios de grado alto, falta de regularización.</p><p><strong>El error gerencial — <q>promediar</q> métricas de train y test:</strong></p><p style='margin-left:12px'>· No tiene sentido estadístico. Son dos cosas distintas: ajuste (entrenamiento) y generalización (test).<br>· Un AUC <q>promedio</q> de 0,76 sugiere desempeño aceptable, cuando en realidad el desempeño operativo (test) es 0,64 — apenas mejor que aleatorio en muchos contextos.</p><p><strong>El enfoque correcto antes de desplegar:</strong></p><p style='margin-left:12px'>· <em>1. Validación cruzada (k-fold):</em> partir los datos en k subconjuntos, entrenar k veces, reportar el AUC promedio fuera de muestra y su variabilidad.<br>· <em>2. Regularización:</em> Lasso, Ridge, o reducir complejidad del modelo (menos variables, menos profundidad).<br>· <em>3. Auditar data leakage:</em> ¿alguna variable usada en train contiene información del futuro? Es la causa más común de AUC artificialmente alto.<br>· <em>4. Test temporal:</em> entrenar con datos del año A, evaluar con año B. Si la brecha persiste, el problema es estructural.<br>· <em>5. Pilotear con muestra pequeña:</em> antes de desplegar a 100k clientes, probar con 1k y medir desempeño real.</p><p><strong>Cita gerencial pertinente:</strong> <em>«Un gerente no compra un modelo por su ajuste histórico; lo usa para decisiones futuras. Por ello, la métrica fuera de muestra es más importante que el desempeño dentro de muestra.»</em></p>"},
+
+  {id:"m5q2",topic:"Integración · selección entre modelos",
+    stem:"Comparas dos modelos para predecir ventas mensuales:<br>· <em>Modelo A:</em> RMSE train = 120 · RMSE test = 145<br>· <em>Modelo B:</em> RMSE train = 95 · RMSE test = 210<br>El director propone <q>tomar B porque su RMSE en train es menor</q>. ¿Qué eliges y por qué?",
+    options:[
+      "Modelo B — su menor RMSE en train indica mejor ajuste.",
+      "Promedio simple de ambos pronósticos.",
+      "<strong>Modelo A.</strong> En B, el RMSE explota de 95 a 210 — sobreajuste severo. En A, la brecha es razonable (120 a 145). Para presupuestación, compras o capacidad lo que importa es el RMSE fuera de muestra: 145 vs. 210. Implementar B podría generar exceso de inventario, quiebres de stock o asignación ineficiente de capital.",
+      "Esperar más datos antes de decidir."
+    ],correct:2,
+    okMsg:"Correcto. El modelo que generaliza mejor es preferible — incluso si ajusta peor en muestra. El error fuera de muestra es la métrica de negocio.",
+    badExpl:"<p><b>Esta es la lección central del train/test split aplicada a una decisión real de planificación.</b></p><p style='margin-left:12px'>· <em>El RMSE en train mide ajuste:</em> qué tan cerca está la predicción del valor real <em>en los datos que el modelo ya vio</em>.<br>· <em>El RMSE en test mide generalización:</em> qué tan cerca está la predicción del valor real <em>en datos nuevos</em>.<br>· <em>Para una decisión que actúa sobre el futuro,</em> solo el RMSE en test es relevante.</p><p><strong>Comparación numérica:</strong></p><p style='margin-left:12px'>· <em>Modelo A — brecha 120 → 145.</em> Diferencia de 25 (≈ 21 % deterioro). Razonable; el modelo aprendió patrones que se mantienen fuera de muestra.<br>· <em>Modelo B — brecha 95 → 210.</em> Diferencia de 115 (≈ 121 % deterioro). El modelo memorizó el pasado y no logra extrapolar.<br>· <em>Conclusión:</em> A predice 65 unidades mejor que B sobre datos no vistos (210 − 145).</p><p><strong>Consecuencias operativas si se usa B:</strong></p><p style='margin-left:12px'>· <em>Compras y abastecimiento:</em> si el RMSE real es 210, hay 95 unidades de error inesperado por mes — sobre o sub-stock.<br>· <em>Presupuestación financiera:</em> los pronósticos llevarán a desviaciones presupuestarias mayores; el equipo de finanzas reportará variances que no se entienden.<br>· <em>Capacidad y personal:</em> picos predichos pueden ser ruido aprendido, no demanda real.<br>· <em>Confianza institucional:</em> después de 2-3 períodos de error grande, el equipo deja de confiar en cualquier modelo.</p><p><strong>El argumento del <q>promedio</q> no salva al Modelo B:</strong></p><p style='margin-left:12px'>· Combinar pronósticos de A y B (ensemble) puede ser mejor que cualquiera individual <em>si y solo si</em> ambos son razonables.<br>· Si B está claramente sobreajustado, su pronóstico contamina el ensemble — saca al modelo combinado de la región correcta.<br>· La literatura de <em>forecasting combination</em> requiere modelos individualmente válidos.</p><p><strong>Cita gerencial:</strong> <em>«Un modelo que predice mal fuera de muestra puede generar exceso de inventario, quiebres de stock o asignación ineficiente de capital.»</em></p>"},
+
+  // ---- ML VS CLÁSICO ----
+  {id:"m5q3",topic:"Integración · ML vs. modelos clásicos",
+    stem:"Tu equipo presenta una mejora de un modelo XGBoost sobre un modelo ARIMA: el MAPE bajó de 14 % a 13,5 %. La infraestructura para mantener XGBoost en producción cuesta USD 80K/año adicionales y requiere un científico de datos dedicado. ¿Qué decides?",
+    options:[
+      "Implementar XGBoost — siempre que el modelo sea más sofisticado, mejor.",
+      "<strong>Quedarse con ARIMA.</strong> La mejora de 0,5 puntos porcentuales en MAPE rara vez justifica USD 80K + dedicación de talento. Antes de aceptar la complejidad: <em>(1)</em> ¿esa mejora cambia decisiones de compras, producción o liquidez? Si no, es ornamental. <em>(2)</em> ¿la mejora es estable o solo en este período? <em>(3)</em> ¿qué pasa con explicabilidad, riesgo de sesgo y monitoreo?",
+      "Implementar XGBoost solo si el equipo de TI lo permite.",
+      "Negociar el costo a USD 40K y aceptar."
+    ],correct:1,
+    okMsg:"Exacto. La complejidad debe justificarse en términos de decisiones que mejora, no de métricas que mueve. Parsimonia sobre sofisticación.",
+    badExpl:"<p><b>Esta es la pregunta que separa al analista de software del analista de negocio: ¿la mejora cambia una decisión real?</b></p><p style='margin-left:12px'>· <em>La mejora estadística es real:</em> 14 % → 13,5 %. No es nada: es 0,5 puntos porcentuales.<br>· <em>El costo es real:</em> USD 80K/año + dedicación de talento + complejidad de mantenimiento.<br>· <em>La pregunta correcta:</em> ¿qué decisión se toma diferente con MAPE de 13,5 % vs. 14 %?</p><p><strong>Marco de decisión — la <q>regla de complejidad justificable</q>:</strong></p><p style='margin-left:12px'>· <em>1. Materialidad de la mejora:</em> ¿0,5 pp en MAPE cambia compras, producción, capacidad, liquidez? Si la dirección no cambia decisiones operativas, la mejora es académica.<br>· <em>2. Estabilidad de la mejora:</em> ¿es 0,5 pp en este período o se mantiene en distintos períodos y segmentos? Una mejora pequeña que aparece y desaparece no es real.<br>· <em>3. Costo total:</em> infraestructura + talento + mantenimiento + explicabilidad + riesgo de sesgo + auditoría. USD 80K es solo la punta.<br>· <em>4. Riesgo institucional:</em> ¿el equipo puede mantener XGBoost si el científico se va? ¿Hay backup? ¿Pasa auditoría regulatoria?<br>· <em>5. Costo de oportunidad:</em> esos USD 80K + ese científico podrían usarse en otro proyecto con mayor ROI.</p><p><strong>Cuándo SÍ justifica ML:</strong></p><p style='margin-left:12px'>· La mejora es sustancial (MAPE baja de 14 % a 6 %, no a 13,5 %).<br>· Hay variables externas relevantes que ARIMA no capta (precios, promociones, competencia, eventos).<br>· La decisión de negocio es de alto valor (compras de USD 50M+, riesgo de millones por error).<br>· El equipo tiene capacidad de mantenimiento sostenida.</p><p><strong>Cuándo NO justifica:</strong></p><p style='margin-left:12px'>· La mejora es marginal y el modelo simple ya es <q>suficientemente bueno</q>.<br>· La organización no puede mantenerlo sin riesgo.<br>· No hay variables externas que aprovechar.<br>· La explicabilidad es requerida (regulación, comité, auditoría).</p><p><strong>Cita gerencial:</strong> <em>«Si el error de 0,5 puntos porcentuales no cambia compras, producción o liquidez, el modelo simple es preferible.»</em> Y de la misma sesión: <q>El criterio de selección no debe ser usar machine learning porque suena avanzado.</q></p>"},
+
+  // ---- TABLERO DE DECISIÓN EJECUTIVA ----
+  {id:"m5q4",topic:"Integración · tablero de 7 dimensiones",
+    stem:"El tablero de decisión analítica de alta calidad evalúa 7 dimensiones. Si el efecto de tu modelo es <em>estadísticamente significativo</em> (p &lt; 0,001) pero el ROI proyectado es negativo, ¿qué dimensión está fallando y qué haces?",
+    options:[
+      "Falla la dimensión <em>Estadística</em> — repetir el análisis.",
+      "<strong>Falla la dimensión <em>Finanzas</em>.</strong> El efecto es real, pero no crea valor. La decisión analítica de alta calidad exige que las 7 dimensiones (Estadística, Magnitud, Finanzas, Operación, Riesgo, Estrategia, Gobernanza) den semáforo verde. Significancia sin rentabilidad significa que detectaste un fenómeno real pero no rentable de explotar. Recomendación: <em>no implementar</em>; investigar si hay un sub-segmento con ROI positivo.",
+      "Implementar igual — la significancia estadística manda.",
+      "Aumentar el tamaño de muestra."
+    ],correct:1,
+    okMsg:"Correcto. Las 7 dimensiones son secuenciales y vinculantes: una falla, todo el tablero falla. Significancia ≠ rentabilidad.",
+    badExpl:"<p><b>El tablero de decisión ejecutiva es la herramienta para evitar el error más caro: actuar sobre evidencia técnicamente correcta pero económicamente irrelevante.</b></p><p><strong>Las 7 dimensiones del tablero — qué pregunta cada una y qué evidencia exige:</strong></p><table style='width:100%;font-size:13px;margin:8px 0' border='1' cellpadding='6'><tr><td><strong>1. Estadística</strong></td><td>¿El efecto parece real? · p-value, IC, error estándar, validación fuera de muestra</td></tr><tr><td><strong>2. Magnitud</strong></td><td>¿El efecto es suficientemente grande? · tamaño del efecto, lift, elasticidad, margen incremental</td></tr><tr><td><strong>3. Finanzas</strong></td><td>¿Crea valor? · ROI, NPV, payback, utilidad esperada</td></tr><tr><td><strong>4. Operación</strong></td><td>¿Se puede implementar? · capacidad, procesos, tecnología, personal</td></tr><tr><td><strong>5. Riesgo</strong></td><td>¿Qué pasa si nos equivocamos? · costo de FP/FN, escenarios, sensibilidad</td></tr><tr><td><strong>6. Estrategia</strong></td><td>¿Está alineado con prioridades? · cliente, crecimiento, rentabilidad, reputación</td></tr><tr><td><strong>7. Gobernanza</strong></td><td>¿Es defendible? · transparencia, sesgos, cumplimiento, monitoreo</td></tr></table><p><strong>Aplicación al caso del enunciado:</strong></p><p style='margin-left:12px'>· <em>Estadística (semáforo verde):</em> p &lt; 0,001 — efecto real.<br>· <em>Magnitud:</em> sin información, pero típicamente con p tan pequeño hay tamaño de muestra grande, así que el efecto puede ser pequeño.<br>· <em>Finanzas (semáforo rojo):</em> ROI negativo — el efecto no compensa el costo.<br>· <em>Conclusión:</em> tablero falla en Finanzas.</p><p><strong>Pasos recomendados:</strong></p><p style='margin-left:12px'>· <em>1. No implementar.</em> Significancia sin rentabilidad es una trampa.<br>· <em>2. Investigar sub-segmentos:</em> ¿hay un grupo donde el efecto sea grande y el ROI positivo? Por ejemplo, el efecto promedio en toda la base es trivial, pero en clientes premium puede ser sustancial.<br>· <em>3. Reformular el modelo:</em> tal vez el costo de implementación se puede reducir (escalabilidad, automatización).<br>· <em>4. Comunicar a dirección:</em> <q>El efecto es real pero pequeño; explorar segmentación antes de escalar.</q></p><p><strong>El error más caro de la analítica:</strong> creer que <em>significancia = relevancia</em>. Con n grande, casi cualquier efecto se vuelve significativo. Para tomar decisiones de millones de dólares, hace falta que las 7 dimensiones converjan.</p>"},
+
+  {id:"m5q5",topic:"Integración · framework de 8 pasos",
+    stem:"Un junior te presenta su análisis: <em>«Hice una regresión, tengo los coeficientes, el R² es 0,68 y el p-value menor a 0,001. Recomiendo subir el precio en 5 %.»</em> ¿Qué pasos del framework analítico de 8 puntos faltan?",
+    options:[
+      "Ninguno — el análisis está completo.",
+      "<strong>Faltan al menos 4 de los 8 pasos:</strong> <em>(1) Definir la decisión y traducirla a métrica de negocio</em> (¿maximizar ingreso, margen, market share?); <em>(5-6) Cuantificar incertidumbre completa</em> (IC del coeficiente, no solo p-value); <em>(7) Evaluar negocio</em> (ROI esperado, canibalización, competencia); <em>(8) Decidir con condiciones</em> (¿en qué segmentos, con qué piloto, con qué KPI de seguimiento?).",
+      "Falta solo el cálculo del IC.",
+      "Falta solo el R² ajustado."
+    ],correct:1,
+    okMsg:"Exacto. Tener resultados estadísticos no es tener una recomendación. El framework de 8 pasos cubre desde la decisión inicial hasta la implementación con condiciones.",
+    badExpl:"<p><b>El framework analítico de 8 pasos estructura el camino desde el problema de negocio hasta la decisión defendible — saltarse pasos produce análisis técnicamente correctos pero gerencialmente irrelevantes.</b></p><p><strong>Los 8 pasos del framework — y qué hizo o no el junior:</strong></p><p style='margin-left:12px'>· <em>1. Definir la decisión:</em> ¿qué se va a decidir? <strong>NO HECHO</strong> — el junior salta directo a recomendar precio sin clarificar el objetivo (maximizar ingreso vs. margen vs. participación).<br>· <em>2. Traducir a métrica:</em> ¿cuál es la KPI? <strong>NO HECHO</strong> — ¿el éxito se mide en ventas totales, margen incremental, retención?<br>· <em>3. Definir hipótesis:</em> ¿qué se espera observar? — Implícito.<br>· <em>4. Diseñar evidencia:</em> muestra, periodo, variables. — Implícito; sin info de cobertura.<br>· <em>5. Estimar efecto:</em> coeficientes. <strong>HECHO</strong> — el junior tiene los β.<br>· <em>6. Cuantificar incertidumbre:</em> p-value, IC, validación. <strong>PARCIAL</strong> — tiene p-value pero no IC ni validación fuera de muestra.<br>· <em>7. Evaluar negocio:</em> ROI, canibalización, competencia. <strong>NO HECHO</strong> — ¿la subida de precio canibaliza otra línea? ¿la competencia reaccionará? ¿el efecto en volumen es elástico?<br>· <em>8. Decidir con condiciones:</em> implementar, pilotear, segmentar, rediseñar. <strong>NO HECHO</strong> — recomienda subir 5 % sin condiciones de implementación.</p><p><strong>Una recomendación analítica de alta calidad responde:</strong></p><p style='margin-left:12px'>· ¿Qué problema resuelve y para quién?<br>· ¿Qué evidencia se recogió y con qué diseño?<br>· ¿Qué resultado y qué incertidumbre quedan?<br>· ¿Qué impacto económico se espera?<br>· ¿Qué decisión se recomienda, con qué riesgos y bajo qué condiciones?</p><p><strong>Diferencia entre análisis estadístico y análisis ejecutivo:</strong></p><p style='margin-left:12px'>· <em>Análisis estadístico:</em> los β son significativos, el R² es alto, el modelo ajusta.<br>· <em>Análisis ejecutivo:</em> conecta los β con una decisión específica, evalúa las 7 dimensiones del tablero, define el piloto, identifica los KPI de seguimiento, anticipa qué hacer si falla.</p><p>El junior tiene buena estadística — le falta análisis ejecutivo.</p>"},
+
+  // ---- INTERPRETACIÓN INTEGRADA ----
+  {id:"m5q6",topic:"Integración · errores Tipo I/II por industria",
+    stem:"Tres equipos te consultan sobre cómo elegir el umbral de decisión:<br><strong>(A)</strong> Banco que aprueba créditos<br><strong>(B)</strong> Hospital que detecta cáncer<br><strong>(C)</strong> Equipo de marketing que selecciona clientes para campaña<br>¿Qué error es más costoso en cada caso y cómo se ajusta el umbral?",
+    options:[
+      "Los tres priorizan minimizar el mismo error.",
+      "<strong>(A) Banco:</strong> FP más costoso (aprobar a quien no paga = pérdida del capital). Subir τ → conservador. <strong>(B) Hospital:</strong> FN más costoso (no detectar = vida en riesgo, mientras un FP se confirma con biopsia). Bajar τ → agresivo en detección. <strong>(C) Marketing:</strong> FP típicamente menos costoso que FN si el costo de contacto es bajo. Bajar τ; pero si hay <em>fatiga de contacto</em> o costo regulatorio, subir τ.",
+      "El umbral siempre debe ser 0,5.",
+      "El umbral lo decide el algoritmo automáticamente."
+    ],correct:1,
+    okMsg:"Correcto. La elección del umbral es decisión de negocio, no estadística. Depende del costo relativo de cada error en el dominio específico.",
+    badExpl:"<p><b>El umbral óptimo no existe en abstracto — depende de la economía del error específico al contexto de negocio.</b></p><p><strong>Caso A — Banco que aprueba créditos:</strong></p><p style='margin-left:12px'>· <em>FP (aprobar a quien no paga):</em> pérdida del capital + costos de cobranza. Significativo.<br>· <em>FN (rechazar a buen cliente):</em> ingreso por intereses no obtenido (oportunidad). Recuperable.<br>· <em>Conclusión:</em> FP &gt; FN en costo. Subir τ → política conservadora. Aceptar más FN para reducir FP.<br>· <em>Métrica priorizada:</em> especificidad alta + curva de pérdida esperada.</p><p><strong>Caso B — Hospital que detecta cáncer:</strong></p><p style='margin-left:12px'>· <em>FN (no detectar tumor):</em> el paciente no recibe tratamiento. La enfermedad progresa. Costo: vida humana. Irreversible.<br>· <em>FP (alertar sin razón):</em> exámenes adicionales (biopsia, imágenes). Costo: estrés, gasto, tiempo. Recuperable.<br>· <em>Conclusión:</em> FN &gt;&gt; FP en costo. Bajar τ → política agresiva. Maximizar sensitividad.<br>· <em>Métrica priorizada:</em> recall (sensitividad). Aceptar muchos FP — los exámenes de confirmación los filtran.</p><p><strong>Caso C — Marketing que contacta clientes:</strong></p><p style='margin-left:12px'>· <em>FP (contactar a quien no compraría):</em> costo del contacto (email casi cero; llamada significativa).<br>· <em>FN (no contactar a quien sí compraría):</em> ingreso perdido.<br>· <em>Caso usual:</em> FN &gt; FP cuando el contacto es barato. Bajar τ.<br>· <em>Excepción importante:</em> si hay <strong>fatiga de contacto</strong> (clientes saturados que se dan de baja), o restricciones regulatorias (GDPR, opt-in), entonces FP también es costoso. Subir τ — usar scoring para priorizar a los más probables.</p><p><strong>Marco general — los 4 pasos para decidir τ:</strong></p><p style='margin-left:12px'>· <em>1.</em> Identificar los dos tipos de error (FP / FN).<br>· <em>2.</em> Cuantificar el costo de cada uno (en USD, vidas, tiempo, reputación).<br>· <em>3.</em> Calibrar τ según el costo asimétrico.<br>· <em>4.</em> Reportar siempre la matriz completa (no un solo número).</p><p><strong>Cita gerencial:</strong> <em>«No basta con fijar α = 0,05 por costumbre. Debe preguntarse cuál error es más costoso.»</em> El umbral τ es la versión operativa del α aplicada a clasificación.</p>"},
+
+  {id:"m5q7",topic:"Integración · diferencia DE vs. SE",
+    stem:"Un junior dice: <em>«La desviación estándar de mi muestra es $840, así que la incertidumbre sobre la media es ±$840.»</em> ¿Qué error está cometiendo y cuál es el concepto correcto?",
+    options:[
+      "Ninguno — DE y SE son lo mismo.",
+      "<strong>Confunde desviación estándar con error estándar.</strong> La <em>desviación estándar (s)</em> mide qué tan distintos son los individuos entre sí — es una propiedad de la población. El <em>error estándar (SE = s/√n)</em> mide qué tan precisa es la media estimada — es una propiedad del estimador. Con s = 840 y n = 64, SE = 840/8 = 105. La incertidumbre sobre la media muestral es ±105 (al 68 %), no ±840.",
+      "El error es que olvidó multiplicar por 1,96.",
+      "El junior tiene razón pero la fórmula correcta usa la varianza."
+    ],correct:1,
+    okMsg:"Correcto. SE escala con 1/√n; DE no. Para n = 100, SE es 10 veces menor que DE. Confundirlos infla artificialmente la incertidumbre.",
+    badExpl:"<p><b>Esta es la confusión más común al pasar de estadística descriptiva a inferencia — y la que más infla incertidumbre falsa en presentaciones gerenciales.</b></p><p><strong>Las dos métricas y qué responden:</strong></p><p style='margin-left:12px'>· <em>Desviación estándar (s):</em> mide la <strong>variabilidad entre individuos</strong> de la muestra (o población).<br>&nbsp;&nbsp;&nbsp;<q>¿Qué tan distintos son los clientes entre sí?</q><br>&nbsp;&nbsp;&nbsp;<em>NO depende de n.</em> Si la muestra crece, s estima mejor la verdadera σ poblacional, pero su valor esperado se mantiene.<br>· <em>Error estándar de la media (SE):</em> mide la <strong>precisión del estimador de la media</strong>.<br>&nbsp;&nbsp;&nbsp;<q>¿Qué tan precisa es mi media muestral como estimador de la media poblacional?</q><br>&nbsp;&nbsp;&nbsp;<em>SE = s / √n.</em> Sí depende de n.</p><p><strong>El cálculo del enunciado:</strong></p><p style='margin-left:12px'>· s = 840 (variabilidad entre individuos)<br>· n = 64<br>· SE = 840 / √64 = 840 / 8 = <strong>105</strong></p><p><strong>Implicaciones — IC al 95 %:</strong></p><p style='margin-left:12px'>· <em>Erróneo (con DE):</em> ICmedia ≈ x̄ ± 1,96 × 840 = ±1.646. Demasiado ancho — refleja variabilidad individual, no del estimador.<br>· <em>Correcto (con SE):</em> ICmedia ≈ x̄ ± 1,96 × 105 = ±206. Apropiado — refleja precisión de la media.</p><p><strong>Por qué importa esta distinción en negocios:</strong></p><p style='margin-left:12px'>· <em>Decisión sobre la media:</em> <q>¿el ticket promedio es mayor a 3.200?</q> → usa SE.<br>· <em>Decisión sobre individuos:</em> <q>¿qué proporción de clientes gasta más de 4.000?</q> → usa DE.<br>· <em>Inflar la incertidumbre artificialmente:</em> reportar IC con DE en lugar de SE puede llevar a no tomar decisiones que estaban respaldadas por evidencia adecuada (<q>el efecto está dentro de la incertidumbre — no actuar</q>, cuando en realidad no lo está).</p><p><strong>Regla mnemónica:</strong> <em>SE = DE / √n</em>. Con n = 64, SE es 8 veces menor que DE. Con n = 1.000, SE es 31,6 veces menor.</p><p><strong>Cita pertinente:</strong> <em>«El error estándar mide la variabilidad de la estimación, no la variabilidad de los individuos. Esta distinción es crítica.»</em></p>"},
+
+  {id:"m5q8",topic:"Integración · más datos no siempre es mejor",
+    stem:"Tu equipo propone aumentar la muestra de 64 a 1.024 transacciones para mejorar la precisión del estudio del ticket promedio. El costo de recolección es USD 8.000 y la decisión asociada es comprar inventario para 3 sucursales (USD 50K total). ¿Qué evalúas?",
+    options:[
+      "Aumentar siempre — más datos siempre es mejor.",
+      "<strong>Evaluar si el beneficio de reducir incertidumbre supera el costo de recolección.</strong> SE actual con n=64 es 105; con n=1024 sería 26,25 (4x más preciso, no 16x — escala con √n). El margen de error al 95 % bajaría de ±206 a ±51. Si esa precisión adicional cambia decisiones de inventario por más de USD 8.000 (en sobrestock o quiebres), vale la pena. Si no, la muestra original es suficiente.",
+      "Aumentar a 10.000 mejor — el doble de datos.",
+      "No aumentar — la fórmula no escala así."
+    ],correct:1,
+    okMsg:"Correcto. La precisión escala con √n, así que el costo crece más rápido que la mejora marginal. La pregunta es si esa precisión cambia una decisión.",
+    badExpl:"<p><b>La regla del valor marginal de los datos: cada dato adicional mejora la precisión menos que el anterior — y la pregunta de negocio es siempre <q>¿esa precisión adicional cambia una decisión?</q></b></p><p><strong>Cálculo paso a paso del beneficio:</strong></p><p style='margin-left:12px'>· <em>SE actual (n=64):</em> 840/√64 = 105. ME 95 %: ±206.<br>· <em>SE propuesto (n=1024):</em> 840/√1024 = 840/32 = 26,25. ME 95 %: ±51.<br>· <em>Mejora absoluta:</em> ME baja de ±206 a ±51 — reducción de 155.<br>· <em>Costo:</em> USD 8.000 + tiempo + complejidad operativa.</p><p><strong>La regla matemática clave — escalamiento con √n:</strong></p><p style='margin-left:12px'>· <em>Para cuadruplicar la precisión, hay que multiplicar n por 16.</em><br>· <em>Para duplicar la precisión, hay que cuadruplicar n.</em><br>· Esto produce <strong>rendimientos decrecientes:</strong> los primeros 100 datos compran mucha más certeza que los últimos 1.000.</p><p><strong>El análisis costo-beneficio gerencial:</strong></p><p style='margin-left:12px'>· <em>Beneficio:</em> evitar errores de inventario por mejor precisión. Si la decisión es comprar para 3 sucursales con presupuesto de USD 50K, un margen de ±206 puede llevar a sobrestock o quiebre por unas decenas de unidades.<br>· <em>Costo:</em> USD 8.000.<br>· <em>Pregunta clave:</em> ¿reducir la incertidumbre de ±206 a ±51 evita errores de inventario por más de USD 8.000? Si los datos previos sugieren que sí, es rentable. Si no, mantener n=64.</p><p><strong>Cuándo SÍ vale más muestra:</strong></p><p style='margin-left:12px'>· La decisión es alta (millones de dólares).<br>· La decisión es difícil de revertir (apertura de tienda, lanzamiento de producto).<br>· La precisión actual es claramente insuficiente para distinguir entre alternativas.<br>· El costo de recolección es bajo (datos ya disponibles, automatizables).</p><p><strong>Cuándo NO vale:</strong></p><p style='margin-left:12px'>· La decisión es baja o reversible (rotación de inventario semanal).<br>· El IC actual ya respalda claramente la dirección de la decisión.<br>· El costo es alto vs. el beneficio marginal.<br>· El tiempo es crítico — esperar más datos retrasa la decisión.</p><p><strong>Cita gerencial:</strong> <em>«Más datos no son siempre mejores. Más datos son mejores cuando reducen una incertidumbre que afecta una decisión económicamente relevante.»</em></p>"},
+
+  {id:"m5q9",topic:"Integración · scoring vs. clasificación con presupuesto",
+    stem:"Una compañía tiene 200.000 clientes y presupuesto para contactar a 10.000 con una campaña. El modelo logístico estima P(compra) para cada uno. Tu junior propone <em>«clasificar con τ = 0,5 y contactar a los positivos»</em>. ¿Qué le sugieres y por qué?",
+    options:[
+      "Que τ = 0,5 está bien — es el estándar.",
+      "<strong>Que use scoring (ranking), no clasificación binaria.</strong> Ordena los 200.000 por P(compra) descendente y contacta a los <em>top 10.000</em>. Razones: (1) el presupuesto es una restricción de capacidad, no un criterio binario; (2) τ=0,5 puede arrojar 30.000 positivos o solo 3.000 — no calza con el presupuesto; (3) el ranking maximiza la tasa de respuesta esperada con los recursos disponibles.",
+      "Que use τ = 0,7 — más conservador.",
+      "Que contacte a todos los 200.000."
+    ],correct:1,
+    okMsg:"Correcto. Cuando hay restricción de capacidad, scoring (ranking) es más eficiente que clasificación (umbral). Es la diferencia entre <q>quién es positivo</q> y <q>a quién priorizo</q>.",
+    badExpl:"<p><b>Hay tres usos distintos del output de un modelo logístico — usar el incorrecto desperdicia recursos.</b></p><p style='margin-left:12px'>· <em>1. Probabilidad directa:</em> reportar P̂ tal cual. Útil cuando un humano toma la decisión final con la probabilidad como insumo. (<q>Ana tiene 91 % de probabilidad de compra — atención premium.</q>)<br>· <em>2. Clasificación binaria:</em> aplicar umbral τ. Útil cuando la decisión es realmente binaria (aprobar/rechazar) y el sistema atiende a todos los aprobados.<br>· <em>3. Scoring (ranking):</em> ordenar por P̂. Útil cuando los recursos son <strong>finitos</strong> y hay que priorizar.</p><p><strong>Por qué el scoring gana en este caso:</strong></p><p style='margin-left:12px'>· <em>El recurso es 10.000 contactos, no <q>todos los positivos</q>.</em> No es restricción binaria — es restricción de capacidad.<br>· <em>Con τ = 0,5:</em> tal vez 30.000 clientes pasan el umbral. ¿A cuáles contactar primero? El umbral fijo no responde.<br>· <em>Con scoring:</em> ordenar los 200.000 por P̂, tomar los top 10.000. Garantiza que se usen los 10.000 contactos en los <em>más propensos</em>.</p><p><strong>Cálculo del valor esperado:</strong></p><p style='margin-left:12px'>· <em>Estrategia binaria (τ=0,5, 30k positivos pero capacidad 10k):</em> tasa esperada = promedio de P̂ ≥ 0,5 ≈ 0,68. Resultado: 6.800 conversiones esperadas.<br>· <em>Estrategia scoring (top 10k):</em> tasa esperada = promedio de los 10.000 con mayor P̂ ≈ 0,87. Resultado: 8.700 conversiones esperadas.<br>· <em>Diferencia:</em> 1.900 conversiones extra con el mismo presupuesto.</p><p><strong>Otros casos donde scoring gana:</strong></p><p style='margin-left:12px'>· <em>Marketing dirigido:</em> contactar a los top N % más propensos.<br>· <em>Priorización de leads:</em> ordenar prospectos para que el equipo comercial empiece por los más calificados.<br>· <em>Detección de fraude con capacidad limitada:</em> revisar manualmente las top N transacciones más sospechosas.<br>· <em>Cobranza preventiva:</em> contactar primero a clientes con mayor probabilidad de mora.</p><p><strong>Cuándo SÍ usar clasificación binaria:</strong></p><p style='margin-left:12px'>· La decisión es genuinamente binaria (aprobar/rechazar crédito y se atiende a todos los aprobados).<br>· No hay restricción de capacidad sobre los positivos.<br>· El sistema downstream necesita una etiqueta categórica.</p><p><strong>Cita gerencial:</strong> <em>«La pregunta no es <q>comprará o no comprará</q>, sino <q>a quién contacto primero</q>.»</em></p>"},
+
+  {id:"m5q10",topic:"Integración · regla final · 5 frases",
+    stem:"Estás presentando al CEO los resultados de un piloto de pricing dinámico. Tienes 30 segundos. Según la <q>regla de las 5 frases</q> del curso, ¿cuáles son los 5 puntos que debes cubrir y en qué orden?",
+    options:[
+      "Solo el resultado estadístico — el resto es secundario.",
+      "<strong>Las 5 frases de defensa ejecutiva, en orden:</strong> <em>(1)</em> qué problema de negocio se quiere resolver; <em>(2)</em> qué evidencia se recogió y con qué diseño; <em>(3)</em> qué resultado estadístico se obtuvo y qué incertidumbre queda; <em>(4)</em> qué impacto económico se espera; <em>(5)</em> qué decisión se recomienda, con riesgos y condiciones de implementación.",
+      "Solo el ROI esperado — al CEO no le interesa la metodología.",
+      "Mostrar todos los gráficos del modelo en orden cronológico."
+    ],correct:1,
+    okMsg:"Correcto. Las 5 frases conectan problema → evidencia → resultado → impacto → decisión. Es la estructura mínima de una recomendación analítica defendible.",
+    badExpl:"<p><b>La <q>regla final</q> del curso es la disciplina de comunicación ejecutiva: una decisión analítica de alta calidad debe poder defenderse en cinco frases — ni más, ni menos.</b></p><p><strong>Las 5 frases — qué dice cada una:</strong></p><p style='margin-left:12px'>· <em>1. Problema:</em> <q>Queremos saber si el pricing dinámico aumenta el margen incremental por transacción sin afectar volumen.</q> Define el problema de negocio en términos accionables.<br>· <em>2. Evidencia:</em> <q>Implementamos un A/B test en 20 sucursales control y 20 sucursales tratamiento durante 8 semanas, controlando por estacionalidad.</q> Diseño + alcance + período.<br>· <em>3. Resultado e incertidumbre:</em> <q>El margen incremental subió 7,2 % con IC 95 % de [4,1 %; 10,3 %]. El volumen no muestra evidencia de caída (p = 0,42).</q> Punto + IC + diagnóstico.<br>· <em>4. Impacto económico:</em> <q>Si se mantiene en las 80 sucursales, el margen incremental anualizado es USD 3,4M con escenario conservador de USD 1,9M.</q> Traducción a USD + escenarios.<br>· <em>5. Decisión recomendada:</em> <q>Recomendamos escalar gradualmente (10 sucursales por mes), monitoreando volumen y churn. Si el escenario conservador no se materializa en los primeros 30 días, retroceder.</q> Acción + condiciones de implementación + criterio de salida.</p><p><strong>Por qué esta estructura funciona:</strong></p><p style='margin-left:12px'>· <em>El CEO necesita 4 cosas:</em> qué problema, cómo lo midieron, qué pasa si me equivoco, qué hago.<br>· <em>Las 5 frases cubren las 4 cosas + traducción a dólares.</em><br>· <em>El orden es secuencial:</em> cada frase asume la anterior. No se puede saltar.</p><p><strong>Errores comunes en presentaciones ejecutivas:</strong></p><p style='margin-left:12px'>· <em>Empezar por la metodología:</em> <q>Hicimos un test de hipótesis con n=...</q>. El CEO se desconecta antes de la frase 4.<br>· <em>Reportar solo el resultado estadístico:</em> <q>p &lt; 0,001</q>. No traduce a dólares ni a decisión.<br>· <em>Reportar solo el ROI sin metodología:</em> el CEO no puede juzgar la calidad de la evidencia.<br>· <em>Mostrar todos los gráficos del modelo:</em> dispersa la atención. Los gráficos van en backup.<br>· <em>Recomendar implementación sin condiciones:</em> deja al CEO sin marco para gestionar el riesgo.</p><p><strong>Cita gerencial pertinente:</strong> <em>«Una decisión analítica de alta calidad debe poder defenderse en cinco frases.»</em> Esta es la prueba final del curso: si no lo puedes resumir en 5 frases, no lo entendiste lo suficiente.</p>"}
+];
+QUIZZES.m5 = QUIZ_M5;
+
+/* ============================================================
    ROUTER — vista actual
 ============================================================ */
 let CURRENT_VIEW="home";
@@ -2589,18 +3451,26 @@ function navigate(view){
   document.querySelectorAll(".tab").forEach(t=>{
     t.setAttribute("aria-current", t.dataset.nav===view?"true":"false");
   });
-  if(/^m[1-4]$/.test(view)){
+  if(/^m[1-5]$/.test(view)){
     STATE.modules[view].started=true;
     saveState();
     renderQuiz(view);
     updateModHeader(view);
   }
+  // Tracking de visita
+  if(STATE.metrics && STATE.metrics.moduleVisits){
+    const k = (/^m[1-5]$/.test(view)) ? view : view;
+    if(STATE.metrics.moduleVisits[k]!==undefined){
+      STATE.metrics.moduleVisits[k] = (STATE.metrics.moduleVisits[k]||0) + 1;
+    }
+  }
   if(view==="dashboard"){renderDashboard()}
   if(view==="home"){renderHome()}
+  if(typeof checkExplorer==="function") checkExplorer();
   // staggered reveal
   const cur=document.querySelector(`.view[data-view="${view}"]`);
   if(cur&&window.gsap){
-    gsap.from(cur.querySelectorAll(".lesson-section, .mod-card, .metric, .panel, .hero-top, .modules-grid > *"),
+    gsap.from(cur.querySelectorAll(".lesson-section, .mod-card, .metric, .panel, .hero-top, .modules-grid > *, .metric-tile"),
       {opacity:0,y:14,duration:.6,ease:"power2.out",stagger:.05});
   }
   window.scrollTo({top:0,behavior:"instant"});
@@ -2849,6 +3719,10 @@ function handleAnswer(qid,choice){
   }
 
   updateModHeader(modId);
+
+  // GAMIFICACIÓN — registrar respuesta
+  recordAnswer(qid, modId, correct, q.topic||"");
+
   syncDataDebounced();
 }
 
@@ -2879,7 +3753,7 @@ function updateModHeader(modId){
 }
 
 window.addEventListener("scroll",()=>{
-  if(/^m[1-4]$/.test(CURRENT_VIEW)){
+  if(/^m[1-5]$/.test(CURRENT_VIEW)){
     // active toc link
     const tocLinks=document.querySelectorAll(`#view-${CURRENT_VIEW} .lesson-toc a`);
     let activeId=null;
@@ -2896,16 +3770,241 @@ window.addEventListener("scroll",()=>{
 },{passive:true});
 
 /* ============================================================
+   CHART RENDERER — Chart.js integration
+============================================================ */
+const ChartEngine = {
+  charts: {},
+  destroy(id){if(this.charts[id]){this.charts[id].destroy();delete this.charts[id]}},
+  radar(id, data){
+    const ctx=document.getElementById(id)?.getContext("2d");
+    if(!ctx) return;
+    this.destroy(id);
+    this.charts[id]=new Chart(ctx,{
+      type:"radar",
+      data:{
+        labels:["Hipótesis & IC","Reg. lineal","Reg. logística","Series tiempo","Integración"],
+        datasets:[{
+          label:"Precisión",
+          data:[data.m1||0,data.m2||0,data.m3||0,data.m4||0,data.m5||0],
+          backgroundColor:"rgba(0,229,255,0.15)",
+          borderColor:"rgba(0,229,255,0.8)",
+          pointBackgroundColor:"rgba(0,229,255,1)",
+          borderWidth:2
+        }]
+      },
+      options:{
+        responsive:true,maintainAspectRatio:false,
+        scales:{r:{beginAtZero:true,max:1,ticks:{stepSize:0.25,color:"rgba(255,255,255,0.4)",backdropColor:"transparent"},grid:{color:"rgba(255,255,255,0.08)"},pointLabels:{color:"rgba(255,255,255,0.6)",font:{size:11}}}},
+        plugins:{legend:{display:false}}
+      }
+    });
+  },
+  line(id, history){
+    const ctx=document.getElementById(id)?.getContext("2d");
+    if(!ctx||!history.length) return;
+    this.destroy(id);
+    const groups={};
+    history.forEach(h=>{const d=(h.at||"").slice(0,10);if(!d)return;if(!groups[d])groups[d]={total:0,correct:0};groups[d].total++;if(h.correct)groups[d].correct++});
+    const labels=Object.keys(groups).sort();
+    const data=labels.map(d=>groups[d].total?groups[d].correct/groups[d].total:0);
+    this.charts[id]=new Chart(ctx,{
+      type:"line",
+      data:{labels,datasets:[{label:"Precisión diaria",data,borderColor:"rgba(244,114,182,0.9)",backgroundColor:"rgba(244,114,182,0.1)",fill:true,tension:0.4,pointRadius:3,borderWidth:2}]},
+      options:{
+        responsive:true,maintainAspectRatio:false,
+        scales:{y:{beginAtZero:true,max:1,ticks:{color:"rgba(255,255,255,0.4)",callback:v=>(v*100)+"%"},grid:{color:"rgba(255,255,255,0.06)"}},x:{ticks:{color:"rgba(255,255,255,0.4)"},grid:{display:false}}},
+        plugins:{legend:{display:false}}
+      }
+    });
+  },
+  doughnut(id, modData){
+    const ctx=document.getElementById(id)?.getContext("2d");
+    if(!ctx) return;
+    this.destroy(id);
+    const labels=[],dataC=[],dataI=[],colors=["rgba(0,229,255,0.8)","rgba(163,230,53,0.8)","rgba(244,114,182,0.8)","rgba(251,191,36,0.8)","rgba(167,139,250,0.8)"];
+    const colorsI=["rgba(0,229,255,0.15)","rgba(163,230,53,0.15)","rgba(244,114,182,0.15)","rgba(251,191,36,0.15)","rgba(167,139,250,0.15)"];
+    const bgAll=[],dAll=[];
+    Object.entries(modData).forEach(([m,d],i)=>{
+      const name={m1:"Hipótesis",m2:"Regresión",m3:"Logística",m4:"Series",m5:"Integración"}[m]||m;
+      labels.push(name+" ✓",name+" ✗");
+      dAll.push(d.correct,Math.max(0,d.total-d.correct));
+      bgAll.push(colors[i%5],colorsI[i%5]);
+    });
+    this.charts[id]=new Chart(ctx,{
+      type:"doughnut",
+      data:{labels,datasets:[{data:dAll,backgroundColor:bgAll,borderWidth:0}]},
+      options:{responsive:true,maintainAspectRatio:false,cutout:"60%",plugins:{legend:{position:"bottom",labels:{color:"rgba(255,255,255,0.5)",font:{size:10},boxWidth:10}}}}
+    });
+  },
+  countries(id, countryData){
+    const ctx=document.getElementById(id)?.getContext("2d");
+    if(!ctx||!countryData||!countryData.length) return;
+    this.destroy(id);
+    const colors=["rgba(0,229,255,0.8)","rgba(244,114,182,0.8)","rgba(163,230,53,0.8)","rgba(251,191,36,0.8)","rgba(167,139,250,0.8)","rgba(96,165,250,0.8)"];
+    this.charts[id]=new Chart(ctx,{
+      type:"bar",
+      data:{labels:countryData.map(c=>c.name),datasets:[{label:"Usuarios",data:countryData.map(c=>c.count),backgroundColor:countryData.map((_,i)=>colors[i%6]),borderRadius:6,borderWidth:0}]},
+      options:{responsive:true,maintainAspectRatio:false,indexAxis:"y",scales:{x:{beginAtZero:true,ticks:{color:"rgba(255,255,255,0.4)"},grid:{color:"rgba(255,255,255,0.06)"}},y:{ticks:{color:"rgba(255,255,255,0.6)",font:{size:11}},grid:{display:false}}},plugins:{legend:{display:false}}}
+    });
+  }
+};
+
+/* ============================================================
+   GLOBAL STATS POLLING — desde Google Apps Script
+============================================================ */
+const GlobalStats = {
+  data: {avgScore:null, uniqueUsers:null, activeUsers:null, totalUsers:null, countries:null},
+  pollInterval: null,
+
+  async fetch(endpoint, params){
+    const url = (STATE.cloud.webhookUrl||"").trim() || FALLBACK_WEBHOOK;
+    if(!url) return {ok:false};
+    try{
+      const u = url + "?action=" + encodeURIComponent(endpoint) + "&" + new URLSearchParams(params||{}).toString();
+      const res = await fetch(u, {mode:"cors"});
+      if(!res.ok) throw new Error("HTTP "+res.status);
+      return {ok:true, data:await res.json()};
+    }catch(e){return {ok:false,error:String(e)}}
+  },
+
+  async poll(){
+    try{
+      const [gm, gc, ga] = await Promise.allSettled([
+        this.fetch("getGlobalMetrics",{}),
+        this.fetch("getCountries",{}),
+        this.fetch("getActiveUsers",{})
+      ]);
+      if(gm.status==="fulfilled"&&gm.value.ok&&gm.value.data?.success){
+        this.data.avgScore = gm.value.data.avgScore;
+        this.data.uniqueUsers = gm.value.data.uniqueUsers;
+      }
+      if(gc.status==="fulfilled"&&gc.value.ok&&gc.value.data?.success){
+        this.data.countries = gc.value.data.countries;
+      }
+      if(ga.status==="fulfilled"&&ga.value.ok&&ga.value.data?.success){
+        this.data.activeUsers = ga.value.data.activeUsers;
+        this.data.totalUsers = ga.value.data.totalUsers;
+      }
+      this.updateUI();
+    }catch(e){}
+  },
+
+  start(){
+    this.poll();
+    this.pollInterval = setInterval(()=>this.poll(), 30000);
+  },
+
+  updateUI(){
+    const myScore = (()=>{
+      const t=Object.values(STATE.modules).reduce((a,m)=>a+Object.keys(m.answers||{}).length,0);
+      const c=Object.values(STATE.modules).reduce((a,m)=>a+Object.values(m.answers||{}).filter(x=>x.correct).length,0);
+      return t>0?Math.round(c/t*10*10)/10:null;
+    })();
+    const els={
+      myScore:document.getElementById("an-my-score"),
+      globalScore:document.getElementById("an-global-score"),
+      globalLive:document.getElementById("an-global-live"),
+      activeUsers:document.getElementById("an-active-users"),
+      totalUsers:document.getElementById("an-total-users"),
+      avgTime:document.getElementById("an-avg-time")
+    };
+    if(els.myScore) els.myScore.textContent = myScore!=null?myScore:"—";
+    if(els.globalScore) els.globalScore.textContent = this.data.avgScore!=null?this.data.avgScore:"—";
+    if(els.globalLive){
+      const ok = this.data.avgScore!=null;
+      els.globalLive.textContent = ok?"Actualizado en tiempo real desde GAS":"Sincronizando…";
+      els.globalLive.style.color = ok?"var(--ok)":"var(--tx-3)";
+    }
+    if(els.activeUsers) els.activeUsers.textContent = this.data.activeUsers!=null?this.data.activeUsers:"—";
+    if(els.totalUsers) els.totalUsers.textContent = this.data.totalUsers!=null?this.data.totalUsers:"—";
+    // Avg time per question
+    const timeline = STATE.metrics.answersTimeline||[];
+    if(els.avgTime && timeline.length>0){
+      // Not tracking time per question yet, show total time / total answers
+      const totalAns = Object.values(STATE.modules).reduce((a,m)=>a+Object.keys(m.answers||{}).length,0);
+      const avgSec = totalAns>0?Math.round((STATE.time.effectiveSec||0)/totalAns):0;
+      els.avgTime.textContent = avgSec+"s";
+    }
+    // Countries chart
+    if(this.data.countries && this.data.countries.length>0){
+      ChartEngine.countries("chart-countries", this.data.countries);
+      const upd=document.getElementById("countries-last-updated");
+      if(upd){upd.textContent=this.data.countries.length+" países detectados · "+new Date().toLocaleTimeString();upd.style.color="var(--tx-2)"}
+    }
+  }
+};
+
+/* ============================================================
+   ANALYTICS — render de charts y tabla de sesiones
+============================================================ */
+function renderAnalyticsCharts(){
+  if(typeof Chart==="undefined") return;
+  // Radar — precisión por módulo
+  const acc={};
+  ["m1","m2","m3","m4","m5"].forEach(m=>{
+    const ans=STATE.modules[m].answers||{};
+    const total=Object.keys(ans).length;
+    const correct=Object.values(ans).filter(a=>a.correct).length;
+    acc[m]=total>0?correct/total:0;
+  });
+  ChartEngine.radar("chart-radar",acc);
+
+  // Line — evolución temporal
+  const timeline=STATE.metrics.answersTimeline||[];
+  ChartEngine.line("chart-line",timeline);
+
+  // Doughnut — correctas/incorrectas por módulo
+  const modData={};
+  ["m1","m2","m3","m4","m5"].forEach(m=>{
+    const ans=STATE.modules[m].answers||{};
+    const total=Object.keys(ans).length;
+    const correct=Object.values(ans).filter(a=>a.correct).length;
+    modData[m]={total,correct};
+  });
+  ChartEngine.doughnut("chart-doughnut",modData);
+
+  // Global stats
+  GlobalStats.updateUI();
+}
+
+function renderSessionsTable(){
+  const tbody=document.getElementById("sessions-tbody");
+  if(!tbody) return;
+  const timeline=STATE.metrics.answersTimeline||[];
+  if(timeline.length===0){
+    tbody.innerHTML='<tr><td colspan="5" style="text-align:center;color:var(--tx-3)">Sin sesiones registradas aún</td></tr>';
+    return;
+  }
+  // Agrupar por día
+  const groups={};
+  timeline.forEach(h=>{
+    const d=(h.at||"").slice(0,10);
+    if(!d) return;
+    if(!groups[d]) groups[d]={date:d,total:0,correct:0,modules:new Set()};
+    groups[d].total++;
+    if(h.correct) groups[d].correct++;
+    groups[d].modules.add(h.modId);
+  });
+  const sorted=Object.values(groups).sort((a,b)=>b.date.localeCompare(a.date));
+  tbody.innerHTML=sorted.slice(0,10).map(s=>{
+    const modNames=Array.from(s.modules).map(m=>({m1:"Hip.",m2:"Reg.",m3:"Log.",m4:"ST",m5:"Int."}[m]||m)).join(", ");
+    const pct=s.total>0?Math.round(s.correct/s.total*100):0;
+    return `<tr><td>${s.date}</td><td>${modNames}</td><td>${s.total}</td><td>${s.correct} (${pct}%)</td><td>—</td></tr>`;
+  }).join("");
+}
+
+/* ============================================================
    DASHBOARD RENDER
 ============================================================ */
 function renderDashboard(){
   paintGeo();
   paintTimer();
-  // mods completed
+  // mods completed (ahora son 5)
   const mods=Object.values(STATE.modules);
+  const totalMods=mods.length||5;
   const completed=mods.filter(m=>m.completed).length;
   const dm=document.getElementById("dash-mods");if(dm) dm.textContent=completed;
-  const dmp=document.getElementById("dash-mods-pct");if(dmp) dmp.textContent=`${Math.round(completed/4*100)} % del curso`;
+  const dmp=document.getElementById("dash-mods-pct");if(dmp) dmp.textContent=`${Math.round(completed/totalMods*100)} % del curso`;
   // grade promedio
   const grades=mods.map(m=>m.grade).filter(g=>g!=null);
   const avg=grades.length?Math.round(grades.reduce((a,b)=>a+b,0)/grades.length):null;
@@ -2914,7 +4013,7 @@ function renderDashboard(){
   const totalAns=mods.reduce((a,m)=>a+Object.keys(m.answers||{}).length,0);
   const dq=document.getElementById("dash-quiz");if(dq) dq.textContent=`${totalAns} ejercicios resueltos`;
   // tasa de finalización
-  const totalPct=mods.reduce((a,m)=>a+(m.progressPct||0),0)/mods.length;
+  const totalPct=mods.reduce((a,m)=>a+(m.progressPct||0),0)/totalMods;
   const dc=document.getElementById("dash-comp");if(dc) dc.textContent=`${Math.round(totalPct)} %`;
   // last sync
   const ls=document.getElementById("last-sync");
@@ -2929,6 +4028,105 @@ function renderDashboard(){
   // json preview
   const jp=document.getElementById("json-preview");
   if(jp) jp.innerHTML=prettyJson(buildPayload());
+
+  // GAMIFICACIÓN — bloque
+  renderGameTiles();
+  renderTopicHeatmap();
+  renderBadgeCollection();
+
+  // ANALYTICS CHARTS
+  requestAnimationFrame(()=>renderAnalyticsCharts());
+  renderSessionsTable();
+}
+
+function renderGameTiles(){
+  const wrap=document.getElementById("game-tiles");
+  if(!wrap) return;
+  const totalCorrect=Object.values(STATE.modules).reduce((a,m)=>a+Object.values(m.answers||{}).filter(x=>x.correct).length,0);
+  const totalAns=Object.values(STATE.modules).reduce((a,m)=>a+Object.keys(m.answers||{}).length,0);
+  const accPct = totalAns>0 ? Math.round((totalCorrect/totalAns)*100) : null;
+  const cur = levelFromXp(STATE.game.xp||0);
+  const nxt = nextLevel(cur.lvl);
+  const xpToNext = nxt ? (nxt.xpReq - (STATE.game.xp||0)) : 0;
+
+  const firstVisit = STATE.user.firstVisitAt ? new Date(STATE.user.firstVisitAt) : null;
+  const daysActive = firstVisit ? Math.max(1, Math.ceil((Date.now()-firstVisit.getTime())/(1000*60*60*24))) : 1;
+
+  wrap.innerHTML = `
+    <div class="metric-tile lvl">
+      <div class="m-lab">Nivel actual</div>
+      <div class="m-val"><em>${cur.emoji} ${cur.name}</em></div>
+      <div class="m-sub">Nv. ${cur.lvl} ${nxt?`· faltan ${xpToNext} XP para ${nxt.name}`:`· nivel máximo`}</div>
+    </div>
+    <div class="metric-tile xp">
+      <div class="m-lab">Experiencia (XP)</div>
+      <div class="m-val"><em>${STATE.game.xp||0}</em></div>
+      <div class="m-sub">${(STATE.game.badges||[]).length} insignias desbloqueadas</div>
+    </div>
+    <div class="metric-tile streak">
+      <div class="m-lab">Racha actual</div>
+      <div class="m-val"><em>${STATE.game.streak||0}</em> ${(STATE.game.streak||0)>0?"🔥":""}</div>
+      <div class="m-sub">Mejor racha: ${STATE.game.longestStreak||0} respuestas</div>
+    </div>
+    <div class="metric-tile global">
+      <div class="m-lab">Aciertos / Resueltas</div>
+      <div class="m-val"><em>${totalCorrect}</em>/${totalAns}</div>
+      <div class="m-sub">${accPct!=null?`${accPct} % de acierto global`:"sin datos"}</div>
+    </div>
+    <div class="metric-tile time">
+      <div class="m-lab">Tiempo efectivo</div>
+      <div class="m-val"><em>${formatSec(STATE.time.effectiveSec||0)}</em></div>
+      <div class="m-sub">${STATE.time.sessions||1} sesiones · ${daysActive} ${daysActive===1?"día":"días"} activo${daysActive===1?"":"s"}</div>
+    </div>
+    <div class="metric-tile country">
+      <div class="m-lab">Ubicación detectada</div>
+      <div class="m-val"><em>${STATE.user.countryCode?STATE.user.countryCode:"—"}</em></div>
+      <div class="m-sub">${STATE.user.city?STATE.user.city+" · ":""}${STATE.user.country||"sin geolocalización"}</div>
+    </div>
+  `;
+}
+
+function renderTopicHeatmap(){
+  const wrap=document.getElementById("heat-map");
+  if(!wrap) return;
+  const hits=STATE.metrics.topicHits||{};
+  const entries=Object.entries(hits).sort((a,b)=>b[1].total-a[1].total);
+  if(entries.length===0){
+    wrap.innerHTML = '<p style="color:var(--tx-3);font-size:13px;font-family:var(--mono)">Aún no hay datos por temática. Resuelve preguntas para ver tu desempeño.</p>';
+    return;
+  }
+  wrap.innerHTML = entries.map(([topic,d])=>{
+    const pct = d.total>0 ? Math.round((d.correct/d.total)*100) : 0;
+    let cls = "";
+    if(pct < 50) cls="bad";
+    else if(pct < 75) cls="warn";
+    return `<div class="heat-cell ${cls}">
+      <div class="ht-topic">${topic}</div>
+      <div class="ht-val">${d.correct}/${d.total} · ${pct}%</div>
+      <div class="ht-bar"><div class="ht-fill" style="width:${pct}%"></div></div>
+    </div>`;
+  }).join("");
+}
+
+function renderBadgeCollection(){
+  const wrap=document.getElementById("badge-collection");
+  if(!wrap) return;
+  const earned = STATE.game.badges||[];
+  wrap.innerHTML = Object.entries(BADGES).map(([id,b])=>{
+    const has = earned.includes(id);
+    return `<div class="badge-pill ${has?"is-earned":"is-locked"}">
+      <span class="b-i">${b.icon}</span>
+      <span class="b-t">${has?b.name:"???"}</span>
+    </div>`;
+  }).join("");
+}
+
+function formatSec(s){
+  s=Math.max(0,Math.round(s));
+  const h=Math.floor(s/3600), m=Math.floor((s%3600)/60), x=s%60;
+  if(h>0) return `${h}h ${m}m`;
+  if(m>0) return `${m}m ${x}s`;
+  return `${x}s`;
 }
 
 function prettyJson(obj){
@@ -2957,17 +4155,27 @@ function buildPayload(){
       answersCount:Object.keys(m.answers||{}).length,
       correctCount:Object.values(m.answers||{}).filter(a=>a.correct).length
     }])),
-    completionRatePct:Math.round(Object.values(STATE.modules).reduce((a,m)=>a+(m.progressPct||0),0)/4)
+    completionRatePct:Math.round(Object.values(STATE.modules).reduce((a,m)=>a+(m.progressPct||0),0)/(Object.keys(STATE.modules).length||1)),
+    game:{
+      xp:STATE.game.xp,
+      level:STATE.game.level,
+      levelName:STATE.game.levelName,
+      streak:STATE.game.streak,
+      longestStreak:STATE.game.longestStreak,
+      badgesCount:(STATE.game.badges||[]).length,
+      badges:STATE.game.badges
+    },
+    metrics:{
+      totalCorrect:Object.values(STATE.modules).reduce((a,m)=>a+Object.values(m.answers||{}).filter(x=>x.correct).length,0),
+      totalAnswered:Object.values(STATE.modules).reduce((a,m)=>a+Object.keys(m.answers||{}).length,0),
+      topicHits:STATE.metrics.topicHits,
+      moduleVisits:STATE.metrics.moduleVisits
+    }
   };
 }
 
 async function saveDataToCloud(data){
-  // ============================================================
-  //    ESPACIO PARA LA URL DEL WEBHOOK — pegue aquí su endpoint
-  //    Si el campo en el dashboard está vacío, se usa este fallback.
-  // ============================================================
-  const FALLBACK_WEBHOOK = "https://script.google.com/macros/s/AKfycbx76rQIAEB3d3OclsjqnPkSWPizdqNEdiZ_JAnvlnb69pPTZG12VZUoEDyTCskrk9Zd/exec";
-
+  // Usa FALLBACK_WEBHOOK global o la URL configurada en el dashboard
   const url = (STATE.cloud.webhookUrl||"").trim() || FALLBACK_WEBHOOK;
   if(!url) return {ok:false,reason:"no-endpoint"};
   try{
@@ -3027,9 +4235,11 @@ window.addEventListener("DOMContentLoaded",()=>{
   renderHome();
   fetchGeo();
   paintTimer();
+  updateGameHud();   // inicializar HUD de gamificación
+  GlobalStats.start(); // polling de métricas globales
   // Si la url tiene hash, navegar
   const hash=(location.hash||"").replace("#","");
-  if(["m1","m2","m3","m4","dashboard","home"].includes(hash)) navigate(hash);
+  if(["m1","m2","m3","m4","m5","dashboard","home"].includes(hash)) navigate(hash);
   // Esperar KaTeX
   const kw=setInterval(()=>{
     if(window.katex){clearInterval(kw);renderTeXAll();renderQuiz("m1");updateModHeader("m1")}
@@ -3038,6 +4248,7 @@ window.addEventListener("DOMContentLoaded",()=>{
   if(window.gsap){
     gsap.from(".hero h1, .hero-meta, .hero-tag, .modules-grid > *",{opacity:0,y:18,duration:.7,stagger:.06,ease:"power2.out",delay:.1});
     gsap.from(".topbar-inner > *",{opacity:0,y:-8,duration:.5,stagger:.05,ease:"power2.out"});
+    gsap.from("#game-hud",{opacity:0,y:-30,duration:.6,delay:.4,ease:"power2.out"});
   }
 });
 
